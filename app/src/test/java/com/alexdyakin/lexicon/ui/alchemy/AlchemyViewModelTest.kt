@@ -6,6 +6,8 @@ import com.alexdyakin.lexicon.data.Effect
 import com.alexdyakin.lexicon.data.ForageResponse
 import com.alexdyakin.lexicon.data.Ingredient
 import com.alexdyakin.lexicon.data.Inventory
+import com.alexdyakin.lexicon.data.LevelUpRequest
+import com.alexdyakin.lexicon.data.PlayerProfile
 import com.alexdyakin.lexicon.data.Potion
 import com.alexdyakin.lexicon.data.api.AlchemyApi
 import kotlinx.coroutines.Dispatchers
@@ -177,6 +179,58 @@ class AlchemyViewModelTest {
         assertTrue(api.brewed.isEmpty())
     }
 
+    // ── levelling up ─────────────────────────────────────────
+
+    @Test
+    fun `the level loads for the title`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertEquals(2, vm.state.value.level)
+    }
+
+    @Test
+    fun `levelling up with the password raises the level and closes the dialog`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.openLevelUp()
+        vm.levelUp("hunter2")
+        advanceUntilIdle()
+
+        assertEquals(listOf(LevelUpRequest(7, "hunter2")), api.levelUps)
+        assertEquals(3, vm.state.value.level)
+        assertFalse(vm.state.value.levelUpOpen)
+        assertEquals("You're now level 3.", vm.state.value.message)
+    }
+
+    @Test
+    fun `a refused level up keeps the dialog open with Alchemy's reason`() = runTest(dispatcher) {
+        api.levelUpFails = httpError(400, "Level up failed: either maximum level reached or incorrect password.")
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.openLevelUp()
+        vm.levelUp("wrong")
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.levelUpOpen)
+        assertEquals("Level up failed: either maximum level reached or incorrect password.", vm.state.value.levelUpError)
+        assertEquals(2, vm.state.value.level)
+    }
+
+    @Test
+    fun `an empty password is caught before asking the server`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.openLevelUp()
+        vm.levelUp("  ")
+        advanceUntilIdle()
+
+        assertTrue(api.levelUps.isEmpty())
+        assertEquals("Enter the password Alex gave you.", vm.state.value.levelUpError)
+    }
+
     private fun httpError(code: Int, body: String) = HttpException(
         Response.error<Any>(code, body.toResponseBody("text/plain".toMediaTypeOrNull())),
     )
@@ -186,6 +240,8 @@ class AlchemyViewModelTest {
         val foragedFor = mutableListOf<Int>()
         val brewed = mutableListOf<BrewPotionRequest>()
         var brewFails: Throwable? = null
+        var levelUpFails: Throwable? = null
+        val levelUps = mutableListOf<LevelUpRequest>()
         private var moonpetal = 2
 
         private fun inventory() = Inventory(
@@ -217,6 +273,12 @@ class AlchemyViewModelTest {
                         potion = Potion(id = 9, name = "Potion of Glow", quantity = 1, description = "You shine faintly.",
                             effects = listOf(Effect(1, "Glow", "Faint light"))),
                     )
+                }
+                "player" -> PlayerProfile(id = 7, level = 2)
+                "levelUp" -> {
+                    levelUpFails?.let { throw it }
+                    levelUps += args!![0] as LevelUpRequest
+                    PlayerProfile(id = 7, level = 3)
                 }
                 "consumeIngredient", "consumePotion" -> Unit
                 "toString" -> "FakeAlchemyApi"

@@ -2,13 +2,16 @@ package com.alexdyakin.lexicon.ui.alchemy
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.alexdyakin.lexicon.data.ApiResult
 import com.alexdyakin.lexicon.data.ConsumeIngredientRequest
 import com.alexdyakin.lexicon.data.ConsumePotionRequest
 import com.alexdyakin.lexicon.data.BrewPotionRequest
 import com.alexdyakin.lexicon.data.Effect
 import com.alexdyakin.lexicon.data.Inventory
+import com.alexdyakin.lexicon.data.LevelUpRequest
 import com.alexdyakin.lexicon.data.TokenStore
 import com.alexdyakin.lexicon.data.api.AlchemyApi
+import com.alexdyakin.lexicon.data.safeApiCall
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +53,11 @@ data class AlchemyUiState(
     val brewing: Boolean = false,
     val error: String? = null,
     val message: String? = null,
+    /** The player's Alchemy level, shown in the title; null until it loads (or if it fails). */
+    val level: Int? = null,
+    val levelUpOpen: Boolean = false,
+    val levelingUp: Boolean = false,
+    val levelUpError: String? = null,
 ) {
     val canBrew: Boolean get() = firstIngredientId != null && secondIngredientId != null && !brewing
     fun isSelected(ingredientId: Int) = ingredientId == firstIngredientId || ingredientId == secondIngredientId
@@ -69,10 +77,57 @@ class AlchemyViewModel internal constructor(
 
     private val playerId: Int get() = playerIdOf()
 
-    init { refresh() }
+    init {
+        refresh()
+        viewModelScope.launch { loadLevel() }
+    }
 
     fun refresh() {
         viewModelScope.launch { reload() }
+    }
+
+    /** The level is decoration in the title; a failure here is not worth an error of its own. */
+    private suspend fun loadLevel() {
+        safeApiCall { alchemyApi.player(playerId) }.successOrNull?.let {
+            _state.value = _state.value.copy(level = it.level)
+        }
+    }
+
+    // ── Levelling up ─────────────────────────────────────────
+    // Moved here from the profile screen: it is an Alchemy action, gated by Alex's password.
+
+    fun openLevelUp() {
+        _state.value = _state.value.copy(levelUpOpen = true, levelUpError = null)
+    }
+
+    fun closeLevelUp() {
+        if (_state.value.levelingUp) return
+        _state.value = _state.value.copy(levelUpOpen = false, levelUpError = null)
+    }
+
+    fun levelUp(secret: String) {
+        if (_state.value.levelingUp) return
+        if (secret.isBlank()) {
+            _state.value = _state.value.copy(levelUpError = "Enter the password Alex gave you.")
+            return
+        }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(levelingUp = true, levelUpError = null)
+            _state.value = when (val result = safeApiCall { alchemyApi.levelUp(LevelUpRequest(playerId, secret)) }) {
+                is ApiResult.Success -> _state.value.copy(
+                    levelingUp = false,
+                    levelUpOpen = false,
+                    level = result.data.level,
+                    message = "You're now level ${result.data.level}.",
+                )
+                // A 400 carries Alchemy's reason: wrong password, or already at the top level.
+                is ApiResult.Failure -> _state.value.copy(levelingUp = false, levelUpError = result.message)
+                ApiResult.Unauthorized -> _state.value.copy(
+                    levelingUp = false,
+                    levelUpError = "Alchemy couldn't confirm it's you. Sign out and back in, then try again.",
+                )
+            }
+        }
     }
 
     private suspend fun reload() {

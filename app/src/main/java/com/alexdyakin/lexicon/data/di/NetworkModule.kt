@@ -135,13 +135,19 @@ object NetworkModule {
             .pingInterval(20, TimeUnit.SECONDS)
             .build()
 
-    /** Large uploads must not be cut off by write/call timeouts. */
+    /**
+     * Large uploads must not be cut off by write/call timeouts. The read timeout is long too:
+     * the server answers only once the file is stored, and for a link only after yt-dlp has
+     * downloaded it (up to 5 minutes) and the save has waited out a sleeping drive. With the
+     * base client's 30 s, a link that saved fine came back as "can't reach the server".
+     */
     @Provides
     @Singleton
     @UploadOkHttp
     fun uploadOkHttp(@BaseOkHttp base: OkHttpClient): OkHttpClient =
         base.newBuilder()
             .writeTimeout(0, TimeUnit.MILLISECONDS)
+            .readTimeout(10, TimeUnit.MINUTES)
             .callTimeout(0, TimeUnit.MILLISECONDS)
             .build()
 

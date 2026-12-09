@@ -394,8 +394,8 @@ class HoldfastViewModel @Inject constructor(
      * alchemyServer answers a rejected action with a useful 400 body — plain
      * `"Insufficient resources"` or `{"success":false,"message":"Insufficient funds.
      * Need: 200g, Have: 143.0g..."}`. [safeApiCall] flattens both to
-     * "Server error (HTTP 400)." Kept local to Holdfast because changing the shared
-     * helper would alter error text on every screen in the app.
+     * a generic message. Kept local to Holdfast because it also shows the reason on a
+     * 401/403 and a 5xx, which [safeApiCall] deliberately does not.
      */
     private suspend fun <T> holdfastCall(block: suspend () -> T): ApiResult<T> = try {
         ApiResult.Success(block())

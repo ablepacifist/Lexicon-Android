@@ -162,7 +162,8 @@ fun LexiScreen(onBack: () -> Unit, viewModel: LexiViewModel = hiltViewModel()) {
             item {
                 Text(
                     "Audio never leaves this phone. The wake word and speech recognition run on the " +
-                        "device; only the words of your question are sent to the brain.",
+                        "device; only the words of your question are sent to the brain. To look something " +
+                        "up, the brain may send a search to outside search services.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),

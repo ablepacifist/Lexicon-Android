@@ -128,6 +128,7 @@ class BrainClientTest {
         assertEquals("what time is it", body["message"]!!.jsonPrimitive.content)
         assertEquals("project-1", body["project_id"]!!.jsonPrimitive.content)
         assertEquals("false", body["thinking_enabled"]!!.jsonPrimitive.content)
+        assertEquals("true", body["web_search"]!!.jsonPrimitive.content)
 
         val follow = primary.takeRequest()
         assertEquals("GET", follow.method)

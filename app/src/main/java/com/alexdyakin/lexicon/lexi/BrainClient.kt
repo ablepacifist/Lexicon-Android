@@ -85,7 +85,7 @@ class BrainClient(
         val body = buildJsonObject {
             put("message", message)
             put("thinking_enabled", false)
-            put("web_search", false)
+            put("web_search", true) // the brain's search queries go to outside search services
             // One id for all attempts: Obrenna then runs the turn once, even when the first answer got lost
             put("client_request_id", UUID.randomUUID().toString())
             if (chatId.isNullOrEmpty()) put("project_id", request.projectId) else put("chat_id", chatId)

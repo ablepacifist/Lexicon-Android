@@ -35,20 +35,14 @@ private const val NO_CONNECTION = "Can't reach the server. Check your connection
  *
  * Never the raw exception text ("HTTP 500 ", "Unable to resolve host …", a stack-ish
  * message): the detail goes to logcat. A 4xx whose body is a short human sentence
- * ("Too far away") is shown, because the game servers write those for players.
+ * ("Too far away") is shown, because the servers write those for players; see
+ * [serverReason].
  */
 fun Throwable.userMessage(fallback: String): String {
     Log.w(TAG, fallback, this)
     return when (this) {
         is IOException -> NO_CONNECTION
-        is HttpException -> if (code() in 400..499) readableBody() ?: fallback else fallback
+        is HttpException -> if (code() in 400..499) serverReason() ?: fallback else fallback
         else -> fallback
     }
-}
-
-/** Retrofit buffers error bodies, so reading one here does no network I/O. */
-private fun HttpException.readableBody(): String? = runCatching {
-    response()?.errorBody()?.string()?.trim()
-}.getOrNull()?.takeIf { text ->
-    text.isNotEmpty() && text.length <= 160 && !text.startsWith("<") && !text.startsWith("{")
 }

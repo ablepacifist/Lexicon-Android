@@ -90,6 +90,51 @@ class AttemptTest {
     }
 
     @Test
+    fun safeApiCallShowsTheReasonLexiconGivesForARefusal() = runTest {
+        // TorrentController answers {"success":false,"error":...}, MediaController {"message":...}.
+        val torrent = safeApiCall<Unit> {
+            throw http(400, """{"success":false,"error":"That torrent is already in your torrent list (downloading)."}""")
+        }
+        assertEquals("That torrent is already in your torrent list (downloading).", (torrent as ApiResult.Failure).message)
+        assertEquals(400, torrent.code)
+
+        val link = safeApiCall<Unit> {
+            throw http(400, """{"success":false,"message":"Download failed: Video unavailable"}""")
+        }
+        assertEquals("Download failed: Video unavailable", (link as ApiResult.Failure).message)
+    }
+
+    @Test
+    fun safeApiCallKeepsServerErrorDetailFromTheUser() = runTest {
+        val r = safeApiCall<Unit> {
+            throw http(500, """{"success":false,"message":"Failed: //wsl.localhost/Ubuntu/mnt (I/O aborted)"}""")
+        }
+        assertEquals("The server ran into a problem (HTTP 500). Try again in a minute.", (r as ApiResult.Failure).message)
+
+        val html = safeApiCall<Unit> { throw http(404, "<html>Not Found</html>") }
+        assertEquals("The server refused that (HTTP 404).", (html as ApiResult.Failure).message)
+
+        val long = safeApiCall<Unit> { throw http(400, """{"error":"${"x".repeat(301)}"}""") }
+        assertEquals("The server refused that (HTTP 400).", (long as ApiResult.Failure).message)
+    }
+
+    @Test
+    fun safeApiCallStillSignsOutOnA401() = runTest {
+        assertEquals(ApiResult.Unauthorized, safeApiCall<Unit> { throw http(401, """{"error":"Not signed in"}""") })
+    }
+
+    @Test
+    fun aSlowAnswerIsNotCalledAConnectionProblem() = runTest {
+        val r = safeApiCall<Unit> { throw java.net.SocketTimeoutException("timeout") }
+        assertEquals("The server took too long to answer. Try again in a moment.", (r as ApiResult.Failure).message)
+    }
+
+    @Test
+    fun userMessageReadsJsonRefusalsToo() {
+        assertEquals("Not enough coins", http(400, """{"error":"Not enough coins"}""").userMessage("fallback"))
+    }
+
+    @Test
     fun userMessageSaysWhenThereIsNoConnection() {
         assertEquals(
             "Can't reach the server. Check your connection.",

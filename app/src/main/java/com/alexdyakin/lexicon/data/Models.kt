@@ -56,7 +56,8 @@ data class CurrentUser(
 @Serializable
 data class PlayerProfile(
     val id: Int = 0, val username: String = "", val email: String = "", val displayName: String = "",
-    val level: Int = 0, val createdAt: String = "", val lastLogin: String = "",
+    // The names Lexicon's Player sends; createdAt / lastLogin never matched, so both were always blank.
+    val level: Int = 0, val registrationDate: String = "", val lastLoginDate: String = "",
 )
 
 @Serializable

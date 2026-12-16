@@ -64,8 +64,8 @@ class LexiViewModel @Inject constructor(
         settingsStore.setAgentToken("")
     }
 
-    fun saveBrain(tunnelUrl: String, lanUrl: String, orchestrator: String) =
-        settingsStore.setBrain(tunnelUrl, lanUrl, orchestrator)
+    fun saveBrain(tunnelUrl: String, lanUrl: String, projectId: String) =
+        settingsStore.setBrain(tunnelUrl, lanUrl, projectId)
 
     fun setWakeThreshold(threshold: Float) = settingsStore.setWakeThreshold(threshold)
 }

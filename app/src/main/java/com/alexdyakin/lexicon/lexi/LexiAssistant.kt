@@ -9,7 +9,6 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.util.Log
 import androidx.core.content.ContextCompat
-import com.alexdyakin.lexicon.data.TokenStore
 import com.alexdyakin.lexicon.voice.VoiceSession
 import com.alexdyakin.lexicon.voice.VoiceState
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -79,7 +78,6 @@ data class LexiTurn(val heard: String, val reply: String, val failed: Boolean, v
 class LexiAssistant @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settingsStore: LexiSettingsStore,
-    private val tokenStore: TokenStore,
     private val brain: BrainClient,
     private val speechModels: SpeechModelInstaller,
     private val media: LexiMedia,
@@ -378,9 +376,8 @@ class LexiAssistant @Inject constructor(
                 val chunker = SentenceChunker()
                 val result = cancellableCall { register ->
                     brain.streamTurn(
-                        request = BrainRequest(settings.bases, token, settings.orchestrator),
+                        request = BrainRequest(settings.bases, token, settings.projectId),
                         message = heard,
-                        accountId = accountId(),
                         chatId = chatId,
                         onCall = register,
                     ) { token -> chunker.feed(token).forEach(::say) }
@@ -441,9 +438,6 @@ class LexiAssistant @Inject constructor(
         }
     }
 
-    private fun accountId(): String =
-        tokenStore.userId.takeIf { it > 0 }?.toString() ?: DEFAULT_ACCOUNT_ID
-
     // ── helpers ──────────────────────────────────────────────────────────────────────
 
     private fun fail(reason: String) {
@@ -483,7 +477,6 @@ class LexiAssistant @Inject constructor(
         const val TAG = "Lexi"
         const val MAX_TURNS = 20
         /** The Pi's fallback bucket when no Lexicon user is known. */
-        const val DEFAULT_ACCOUNT_ID = "local-default"
         const val NO_ANSWER = "I didn't get an answer back."
         const val UNEXPECTED_FAILURE = "Sorry, something went wrong."
     }

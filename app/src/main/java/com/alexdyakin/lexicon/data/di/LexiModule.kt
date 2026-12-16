@@ -29,7 +29,7 @@ object LexiModule {
     /**
      * The same timeouts as the Pi's client: a short connect so an unreachable base fails
      * over quickly, and a long read so a slow model has room between tokens. The brain
-     * sends a keepalive every 10 s, so a healthy stream never gets near the limit.
+     * sends a keepalive every 15 s, so a healthy stream never gets near the limit.
      */
     @Provides
     @Singleton

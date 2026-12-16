@@ -143,7 +143,8 @@ class MediaUploadViewModel @Inject constructor(
         uploadApi.upload(part, tokenStore.userId.toString().toRequestBody(), title.toRequestBody(), description.toRequestBody(), isPublic.toString().toRequestBody(), type.toRequestBody())
     }
 
-    fun link(url: String, title: String, description: String, isPublic: Boolean, type: String, downloadType: String) = send { api.uploadFromUrl(url, tokenStore.userId, title, description, isPublic, type, downloadType) }
+    /** On the upload client: the server answers only after downloading and storing the link. */
+    fun link(url: String, title: String, description: String, isPublic: Boolean, type: String, downloadType: String) = send { uploadApi.uploadFromUrl(url, tokenStore.userId, title, description, isPublic, type, downloadType) }
 
     fun importPlaylist(url: String, playlistName: String, playlistPublic: Boolean, mediaPublic: Boolean, mediaType: String, downloadType: String) = viewModelScope.launch {
         _state.value = _state.value.copy(saving = true, message = null)

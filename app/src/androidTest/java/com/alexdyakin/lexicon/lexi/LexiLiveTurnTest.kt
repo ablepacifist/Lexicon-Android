@@ -4,7 +4,6 @@ import android.Manifest
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.alexdyakin.lexicon.data.TokenStore
 import com.alexdyakin.lexicon.data.bridge.BridgeConnection
 import com.alexdyakin.lexicon.data.LiveStreamState
 import com.alexdyakin.lexicon.data.MediaFile
@@ -33,7 +32,7 @@ import java.util.concurrent.TimeUnit
  * because an emulator has no one to talk to it.
  *
  * Opt-in, because it needs the gateway's agent token and a running brain, and it leaves a
- * chat behind on the brain (under the `local-default` account). Skipped unless a token is
+ * chat behind on the brain (in the voice project). Skipped unless a token is
  * passed:
  *
  *     adb shell am instrument -w -e class com.alexdyakin.lexicon.lexi.LexiLiveTurnTest \
@@ -91,7 +90,6 @@ class LexiLiveTurnTest {
         val assistant = LexiAssistant(
             context = app,
             settingsStore = settings,
-            tokenStore = TokenStore(app),
             brain = BrainClient(http),
             speechModels = SpeechModelInstaller(
                 http = http,
@@ -149,7 +147,6 @@ class LexiLiveTurnTest {
         val assistant = LexiAssistant(
             context = app,
             settingsStore = settings,
-            tokenStore = TokenStore(app),
             brain = BrainClient(http),
             speechModels = SpeechModelInstaller(
                 http = http,

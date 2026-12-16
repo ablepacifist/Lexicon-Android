@@ -24,7 +24,12 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,6 +38,8 @@ import com.alexdyakin.lexicon.R
 import com.alexdyakin.lexicon.data.Effect
 import com.alexdyakin.lexicon.data.Ingredient
 import com.alexdyakin.lexicon.data.Potion
+import com.alexdyakin.lexicon.ui.components.LexButton
+import com.alexdyakin.lexicon.ui.components.LexTone
 import com.alexdyakin.lexicon.ui.components.ScreenScaffold
 
 /**
@@ -69,11 +76,23 @@ fun AlchemyScreen(
     state.outcome?.let { outcome ->
         OutcomeDialog(outcome, onDismiss = viewModel::dismissOutcome)
     }
+    if (state.levelUpOpen) {
+        LevelUpDialog(
+            busy = state.levelingUp,
+            error = state.levelUpError,
+            onLevelUp = viewModel::levelUp,
+            onDismiss = viewModel::closeLevelUp,
+        )
+    }
 
     ScreenScaffold(
-        title = "Alchemy",
+        title = state.level?.let { "Alchemy · Level $it" } ?: "Alchemy",
         onBack = onBack,
-        actions = { TextButton(onClick = onOpenKnowledge) { Text("Book") } },
+        // Two actions at most (see ScreenScaffold): the book, and levelling up.
+        actions = {
+            TextButton(onClick = onOpenKnowledge) { Text("Book") }
+            TextButton(onClick = viewModel::openLevelUp) { Text("Level up") }
+        },
         snackbarHost = { SnackbarHost(snackbarHost) },
     ) { padding ->
         Column(
@@ -225,6 +244,44 @@ private fun ForageStation(phase: ForagePhase, onForage: () -> Unit) {
             }
         }
     }
+}
+
+/** Alex's password raises the player's Alchemy level by one. */
+@Composable
+private fun LevelUpDialog(
+    busy: Boolean,
+    error: String?,
+    onLevelUp: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var secret by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Level up") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = secret,
+                    onValueChange = { secret = it },
+                    label = { Text("Password from Alex") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onLevelUp(secret) }),
+                    isError = error != null,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (error != null) {
+                    Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            LexButton("Level up", onClick = { onLevelUp(secret) }, tone = LexTone.Primary, loading = busy, enabled = !busy)
+        },
+        dismissButton = { LexButton("Cancel", onClick = onDismiss, tone = LexTone.Quiet, enabled = !busy) },
+    )
 }
 
 /** The one decision the app makes itself: foraging only with the DM's permission. */

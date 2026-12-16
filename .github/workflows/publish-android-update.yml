@@ -52,7 +52,7 @@ jobs:
           # working. Both inputs are plain strings with no schema, so this is the only guard.
           if [[ ! "${VERSION_CODE}" =~ ^[1-9][0-9]*$ ]]; then
             echo "::error::version_code must be a positive integer (got '${VERSION_CODE}')."
-            echo "::error::It is the Android versionCode, not the version name. The previous release was 7, so the next is 8."
+            echo "::error::It is the Android versionCode, not the version name: one higher than the last release, so after 14 comes 15."
             exit 1
           fi
           if [[ ! "${VERSION_NAME}" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then

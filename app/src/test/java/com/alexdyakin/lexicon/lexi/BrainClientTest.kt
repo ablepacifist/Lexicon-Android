@@ -13,11 +13,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import java.net.ServerSocket
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The brain contract, against a real HTTP server. Mirrors the Pi's
@@ -32,7 +32,7 @@ class BrainClientTest {
         .connectTimeout(2, TimeUnit.SECONDS)
         .readTimeout(5, TimeUnit.SECONDS)
         .build()
-    private val brain = BrainClient(client)
+    private val brain = BrainClient(client, reconnectDelayMs = 1)
 
     @Before
     fun setUp() {
@@ -49,35 +49,56 @@ class BrainClientTest {
     private fun request(vararg bases: String) = BrainRequest(
         bases = bases.toList(),
         agentToken = "a".repeat(40),
-        orchestrator = "qwen3.5-4b-claude-opus-reasoning-distilled-v2",
+        projectId = "project-1",
     )
 
     private fun base(server: MockWebServer) = server.url("/").toString()
 
-    private fun sse(vararg blocks: String) = MockResponse()
+    private fun turn() = MockResponse().setResponseCode(202)
+        .setBody("{\"id\":\"turn-1\",\"chat_id\":\"chat-1\",\"status\":\"queued\"}")
+
+    private fun events(vararg blocks: String) = MockResponse()
         .setHeader("Content-Type", "text/event-stream")
         .setBody(blocks.joinToString(""))
 
-    private fun token(text: String, chatId: String = "chat-1") =
-        "event: agent_event\ndata: {\"type\":\"token\",\"chat_id\":\"$chatId\",\"payload\":{\"text\":\"$text\"}}\n\n"
+    private fun event(sequence: Int, type: String, payload: String = "{}") =
+        "id: $sequence\nevent: $type\ndata: {\"sequence\":$sequence,\"type\":\"$type\",\"payload\":$payload}\n\n"
+
+    private fun token(sequence: Int, text: String) = event(sequence, "agent.token", "{\"text\":\"$text\"}")
+
+    private fun answer(text: String) = events(token(1, text), event(2, "turn.completed"))
 
     private fun collect(request: BrainRequest, chatId: String? = null): Pair<TurnResult, List<String>> {
         val tokens = ArrayList<String>()
-        val result = brain.streamTurn(request, "what time is it", "7", chatId) { tokens += it }
+        val result = brain.streamTurn(request, "what time is it", chatId) { tokens += it }
         return result to tokens
+    }
+
+    private inline fun <reified E : Throwable> assertFails(block: () -> Unit): E {
+        try {
+            block()
+        } catch (e: Throwable) {
+            if (e is E) return e
+            throw e
+        }
+        throw AssertionError("expected ${E::class.simpleName}")
     }
 
     // ── the happy path ───────────────────────────────────────────────────────────────
 
     @Test
     fun `streams tokens in order and returns the final answer`() {
+        primary.enqueue(turn())
         primary.enqueue(
-            sse(
+            events(
+                event(0, "turn.started"),
                 ": keepalive\n\n",
-                "event: agent_event\ndata: {\"type\":\"phase\",\"payload\":{}}\n\n",
-                token("It is "),
-                token("noon."),
-                "event: response\ndata: {\"chat_id\":\"chat-9\",\"message\":{\"text\":\"It is noon.\"}}\n\n",
+                "event: agent.thinking_delta\ndata: {\"ephemeral\":true,\"payload\":{\"text\":\"hmm\"}}\n\n",
+                event(1, "agent.phase", "{\"phase\":\"model\"}"),
+                token(2, "It is "),
+                token(3, "noon."),
+                event(4, "agent.done", "{\"final_text\":\"It is noon.\"}"),
+                event(5, "turn.completed"),
             ),
         )
 
@@ -85,84 +106,128 @@ class BrainClientTest {
 
         assertEquals(listOf("It is ", "noon."), tokens)
         assertEquals("It is noon.", result.text)
-        assertEquals("chat-9", result.chatId)
-    }
-
-    @Test
-    fun `sends the same request the Pi does`() {
-        primary.enqueue(sse(token("ok")))
-        collect(request(base(primary)))
-
-        val recorded = primary.takeRequest()
-        assertEquals("/api/chat/stream", recorded.path)
-        assertEquals("a".repeat(40), recorded.getHeader("X-Obrenna-Agent-Token"))
-        assertEquals("text/event-stream", recorded.getHeader("Accept"))
-
-        val body = Json.parseToJsonElement(recorded.body.readUtf8()).jsonObject
-        assertEquals("what time is it", body["message"]!!.jsonPrimitive.content)
-        assertEquals("7", body["account_id"]!!.jsonPrimitive.content)
-        assertEquals("qwen3.5-4b-claude-opus-reasoning-distilled-v2", body["orchestrator"]!!.jsonPrimitive.content)
-        assertEquals("false", body["workers_enabled"]!!.jsonPrimitive.content)
-        assertFalse("a new conversation sends no chat_id", body.containsKey("chat_id"))
-    }
-
-    @Test
-    fun `continues an existing conversation`() {
-        primary.enqueue(sse(token("ok")))
-        collect(request(base(primary)), chatId = "chat-3")
-
-        val body = Json.parseToJsonElement(primary.takeRequest().body.readUtf8()).jsonObject
-        assertEquals("chat-3", body["chat_id"]!!.jsonPrimitive.content)
-    }
-
-    @Test
-    fun `falls back to the joined tokens when no final response arrives`() {
-        primary.enqueue(sse(token("Hello "), token("there.")))
-        val (result, _) = collect(request(base(primary)))
-        assertEquals("Hello there.", result.text)
         assertEquals("chat-1", result.chatId)
     }
 
     @Test
-    fun `an error event is a brain error`() {
-        primary.enqueue(sse("event: error\ndata: {\"message\":\"model not loaded\"}\n\n"))
-        try {
-            collect(request(base(primary)))
-            fail("expected BrainError")
-        } catch (e: BrainError) {
-            assertTrue(e.message!!.contains("model not loaded"))
-        }
+    fun `sends the same requests the Pi does`() {
+        primary.enqueue(turn())
+        primary.enqueue(answer("ok"))
+        collect(request(base(primary)))
+
+        val create = primary.takeRequest()
+        assertEquals("POST", create.method)
+        assertEquals("/api/turns", create.path)
+        assertEquals("a".repeat(40), create.getHeader("X-Obrenna-Agent-Token"))
+        val body = Json.parseToJsonElement(create.body.readUtf8()).jsonObject
+        // Obrenna answers 422 to any other field
+        assertEquals(
+            setOf("message", "project_id", "thinking_enabled", "web_search", "client_request_id"),
+            body.keys,
+        )
+        assertEquals("what time is it", body["message"]!!.jsonPrimitive.content)
+        assertEquals("project-1", body["project_id"]!!.jsonPrimitive.content)
+        assertEquals("false", body["thinking_enabled"]!!.jsonPrimitive.content)
+
+        val follow = primary.takeRequest()
+        assertEquals("GET", follow.method)
+        assertEquals("/api/turns/turn-1/events?after=-1", follow.path)
+        assertEquals("a".repeat(40), follow.getHeader("X-Obrenna-Agent-Token"))
+        assertEquals("text/event-stream", follow.getHeader("Accept"))
+    }
+
+    @Test
+    fun `continues an existing conversation`() {
+        primary.enqueue(turn())
+        primary.enqueue(answer("ok"))
+        collect(request(base(primary)), chatId = "chat-3")
+
+        val body = Json.parseToJsonElement(primary.takeRequest().body.readUtf8()).jsonObject
+        assertEquals("chat-3", body["chat_id"]!!.jsonPrimitive.content)
+        assertFalse("an existing chat already has a project", body.containsKey("project_id"))
+    }
+
+    @Test
+    fun `without a final text the answer is what was streamed since the last reset`() {
+        primary.enqueue(turn())
+        primary.enqueue(
+            events(
+                token(1, "Let me look. "), event(2, "agent.answer_reset"),
+                token(3, "Hello "), token(4, "there."), event(5, "turn.completed"),
+            ),
+        )
+        assertEquals("Hello there.", collect(request(base(primary))).first.text)
+    }
+
+    @Test
+    fun `a failed turn is a brain error`() {
+        primary.enqueue(turn())
+        primary.enqueue(events(event(1, "turn.failed", "{\"detail\":\"model not loaded\"}")))
+        val error = assertFails<BrainError> { collect(request(base(primary))) }
+        assertTrue(error.message!!.contains("model not loaded"))
+    }
+
+    // ── dropped connections ──────────────────────────────────────────────────────────
+
+    @Test
+    fun `an answer that is cut off continues where it stopped without repeating anything`() {
+        primary.enqueue(turn())
+        primary.enqueue(events(token(1, "The first sentence. ")))
+        primary.enqueue(events(token(1, "The first sentence. "), token(2, "The second."), event(3, "turn.completed")))
+
+        val (result, tokens) = collect(request(base(primary)))
+
+        assertEquals(listOf("The first sentence. ", "The second."), tokens)
+        assertEquals("The first sentence. The second.", result.text)
+        primary.takeRequest()
+        primary.takeRequest()
+        assertEquals("/api/turns/turn-1/events?after=1", primary.takeRequest().path)
+    }
+
+    @Test
+    fun `an answer that never comes back is unreachable, or cut off once it has been spoken`() {
+        primary.enqueue(turn())
+        repeat(4) { primary.enqueue(events(": keepalive\n\n")) }
+        assertFails<BrainUnreachable> { collect(request(base(primary))) }
+        assertEquals(5, primary.requestCount)
+
+        primary.enqueue(turn())
+        primary.enqueue(events(token(1, "The first sentence. ")))
+        repeat(4) { primary.enqueue(MockResponse().setResponseCode(530)) }
+        assertFails<BrainError> { collect(request(base(primary))) }
     }
 
     // ── outages ──────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `a tunnel with no origin fails over to the next base`() {
+    fun `a tunnel with no origin fails over to the next base with the same request id`() {
         primary.enqueue(MockResponse().setResponseCode(530))
-        fallback.enqueue(sse(token("from the LAN")))
+        fallback.enqueue(turn())
+        fallback.enqueue(answer("from the LAN"))
 
         val (result, _) = collect(request(base(primary), base(fallback)))
 
         assertEquals("from the LAN", result.text)
-        assertEquals(1, fallback.requestCount)
+        val requestIds = listOf(primary, fallback).map {
+            Json.parseToJsonElement(it.takeRequest().body.readUtf8()).jsonObject["client_request_id"]
+        }
+        assertEquals(1, requestIds.toSet().size)
+        assertEquals("the answer is read where the turn was made", 1, primary.requestCount)
     }
 
     @Test
     fun `every origin-down status reads as unreachable`() {
         for (status in BrainClient.ORIGIN_DOWN_STATUSES) {
             primary.enqueue(MockResponse().setResponseCode(status))
-            try {
-                collect(request(base(primary)))
-                fail("expected BrainUnreachable for $status")
-            } catch (_: BrainUnreachable) {
-            }
+            assertFails<BrainUnreachable> { collect(request(base(primary))) }
         }
     }
 
     @Test
     fun `a refused connection fails over to the next base`() {
         val closedPort = ServerSocket(0).use { it.localPort }
-        fallback.enqueue(sse(token("still here")))
+        fallback.enqueue(turn())
+        fallback.enqueue(answer("still here"))
 
         val (result, _) = collect(request("http://127.0.0.1:$closedPort", base(fallback)))
 
@@ -172,56 +237,26 @@ class BrainClientTest {
     @Test
     fun `nothing reachable is BrainUnreachable`() {
         val closedPort = ServerSocket(0).use { it.localPort }
-        try {
-            collect(request("http://127.0.0.1:$closedPort"))
-            fail("expected BrainUnreachable")
-        } catch (_: BrainUnreachable) {
-        }
+        assertFails<BrainUnreachable> { collect(request("http://127.0.0.1:$closedPort")) }
+    }
+
+    @Test
+    fun `something that is not Obrenna is BrainUnreachable`() {
+        primary.enqueue(MockResponse().setBody("<html>Welcome</html>"))
+        assertFails<BrainUnreachable> { collect(request(base(primary))) }
     }
 
     @Test
     fun `a genuine server error is not retried elsewhere`() {
         primary.enqueue(MockResponse().setResponseCode(500))
-        fallback.enqueue(sse(token("should not be used")))
-
-        try {
-            collect(request(base(primary), base(fallback)))
-            fail("expected BrainError")
-        } catch (_: BrainError) {
-        }
+        assertFails<BrainError> { collect(request(base(primary), base(fallback))) }
         assertEquals(0, fallback.requestCount)
     }
 
     @Test
     fun `a rejected token is an auth error and is not retried`() {
-        primary.enqueue(MockResponse().setResponseCode(401))
-        fallback.enqueue(sse(token("should not be used")))
-
-        try {
-            collect(request(base(primary), base(fallback)))
-            fail("expected BrainAuthError")
-        } catch (_: BrainAuthError) {
-        }
-        assertEquals(0, fallback.requestCount)
-    }
-
-    @Test
-    fun `an answer cut off after speaking has started is not repeated elsewhere`() {
-        // Half the body is written before the disconnect; the padding makes sure the token
-        // event lands in that half.
-        primary.enqueue(
-            sse(token("The first sentence. "), ": keepalive\n".repeat(400))
-                .setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY),
-        )
-        fallback.enqueue(sse(token("The first sentence. ")))
-
-        val spoken = ArrayList<String>()
-        try {
-            brain.streamTurn(request(base(primary), base(fallback)), "hi", "7", null) { spoken += it }
-            fail("expected BrainError")
-        } catch (_: BrainError) {
-        }
-        assertEquals(listOf("The first sentence. "), spoken)
+        primary.enqueue(MockResponse().setResponseCode(403))
+        assertFails<BrainAuthError> { collect(request(base(primary), base(fallback))) }
         assertEquals(0, fallback.requestCount)
     }
 
@@ -230,22 +265,28 @@ class BrainClientTest {
     @Test
     fun `cancelling the call abandons the turn without trying other bases`() {
         primary.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
-        fallback.enqueue(sse(token("should not be used")))
+        assertCancelled()
+        assertEquals(0, fallback.requestCount)
+    }
 
-        var inFlight: Call? = null
+    @Test
+    fun `cancelling during the answer does not reconnect`() {
+        primary.enqueue(turn())
+        primary.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        assertCancelled()
+        assertEquals(2, primary.requestCount)
+    }
+
+    private fun assertCancelled() {
+        val inFlight = AtomicReference<Call>()
         val canceller = Thread {
-            while (inFlight == null) Thread.sleep(10)
-            Thread.sleep(200)
-            inFlight!!.cancel()
+            Thread.sleep(500)
+            inFlight.get().cancel()
         }.apply { start() }
-
-        try {
-            brain.streamTurn(request(base(primary), base(fallback)), "hi", "7", null, onCall = { inFlight = it }) {}
-            fail("expected TurnCancelled")
-        } catch (_: TurnCancelled) {
+        assertFails<TurnCancelled> {
+            brain.streamTurn(request(base(primary), base(fallback)), "hi", null, onCall = { inFlight.set(it) }) {}
         }
         canceller.join()
-        assertEquals(0, fallback.requestCount)
     }
 
     // ── SSE parsing ──────────────────────────────────────────────────────────────────

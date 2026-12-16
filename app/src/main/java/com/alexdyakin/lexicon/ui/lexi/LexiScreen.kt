@@ -480,7 +480,7 @@ private fun BrainCard(settings: LexiSettings, onSave: (String, String, String) -
     var expanded by rememberSaveable { mutableStateOf(false) }
     var tunnel by remember(settings.tunnelUrl) { mutableStateOf(settings.tunnelUrl) }
     var lan by remember(settings.lanUrl) { mutableStateOf(settings.lanUrl) }
-    var orchestrator by remember(settings.orchestrator) { mutableStateOf(settings.orchestrator) }
+    var projectId by remember(settings.projectId) { mutableStateOf(settings.projectId) }
 
     Card(colors = panelColors()) {
         Column(Modifier.padding(16.dp)) {
@@ -498,10 +498,10 @@ private fun BrainCard(settings: LexiSettings, onSave: (String, String, String) -
             if (expanded) {
                 OutlinedTextField(tunnel, { tunnel = it }, label = { Text("Tunnel URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(lan, { lan = it }, label = { Text("LAN URL (optional, tried second)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(orchestrator, { orchestrator = it }, label = { Text("Voice model") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(projectId, { projectId = it }, label = { Text("Obrenna project") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Button(
                     onClick = {
-                        onSave(tunnel, lan, orchestrator)
+                        onSave(tunnel, lan, projectId)
                         expanded = false
                     },
                     modifier = Modifier.padding(top = 8.dp),

@@ -26,7 +26,8 @@ data class LexiSettings(
     val tunnelUrl: String = DEFAULT_TUNNEL_URL,
     /** Tried after the tunnel, if set. Must be HTTPS: see [bases]. */
     val lanUrl: String = DEFAULT_LAN_URL,
-    val orchestrator: String = DEFAULT_ORCHESTRATOR,
+    /** The Obrenna project questions go to. Its settings on alison decide which model answers. */
+    val projectId: String = DEFAULT_PROJECT_ID,
     val wakeThreshold: Float = DEFAULT_WAKE_THRESHOLD,
 ) {
     /**
@@ -46,7 +47,8 @@ data class LexiSettings(
         // None by default. It was alison's plain-HTTP LAN address, which cleartext blocking
         // made unreachable; see [bases].
         const val DEFAULT_LAN_URL: String = ""
-        const val DEFAULT_ORCHESTRATOR = "qwen3.5-4b-claude-opus-reasoning-distilled-v2"
+        /** The project for voice questions, the same one the Pi uses. Not a secret: it is useless without the token. */
+        const val DEFAULT_PROJECT_ID = "41d0f97a178d4537909c16cf28bd2745"
         const val DEFAULT_WAKE_THRESHOLD = 0.5f
     }
 }
@@ -98,10 +100,10 @@ class LexiSettingsStore @Inject constructor(@ApplicationContext context: Context
     fun setWakeThreshold(threshold: Float) =
         edit { putFloat(KEY_THRESHOLD, threshold.coerceIn(MIN_THRESHOLD, MAX_THRESHOLD)) }
 
-    fun setBrain(tunnelUrl: String, lanUrl: String, orchestrator: String) = edit {
+    fun setBrain(tunnelUrl: String, lanUrl: String, projectId: String) = edit {
         putString(KEY_TUNNEL, tunnelUrl.trim().ifEmpty { LexiSettings.DEFAULT_TUNNEL_URL })
         putString(KEY_LAN, lanUrl.trim())
-        putString(KEY_ORCHESTRATOR, orchestrator.trim().ifEmpty { LexiSettings.DEFAULT_ORCHESTRATOR })
+        putString(KEY_PROJECT_ID, projectId.trim().ifEmpty { LexiSettings.DEFAULT_PROJECT_ID })
     }
 
     private fun edit(block: SharedPreferences.Editor.() -> Unit) {
@@ -115,7 +117,7 @@ class LexiSettingsStore @Inject constructor(@ApplicationContext context: Context
         secureStorageAvailable = secrets != null,
         tunnelUrl = prefs.getString(KEY_TUNNEL, null) ?: LexiSettings.DEFAULT_TUNNEL_URL,
         lanUrl = prefs.getString(KEY_LAN, null) ?: LexiSettings.DEFAULT_LAN_URL,
-        orchestrator = prefs.getString(KEY_ORCHESTRATOR, null) ?: LexiSettings.DEFAULT_ORCHESTRATOR,
+        projectId = prefs.getString(KEY_PROJECT_ID, null) ?: LexiSettings.DEFAULT_PROJECT_ID,
         wakeThreshold = prefs.getFloat(KEY_THRESHOLD, LexiSettings.DEFAULT_WAKE_THRESHOLD),
     )
 
@@ -129,7 +131,7 @@ class LexiSettingsStore @Inject constructor(@ApplicationContext context: Context
         private const val KEY_ENABLED = "enabled"
         private const val KEY_TUNNEL = "tunnel_url"
         private const val KEY_LAN = "lan_url"
-        private const val KEY_ORCHESTRATOR = "orchestrator"
+        private const val KEY_PROJECT_ID = "project_id"
         private const val KEY_THRESHOLD = "wake_threshold"
     }
 }

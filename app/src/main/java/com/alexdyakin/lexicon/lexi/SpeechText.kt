@@ -17,17 +17,30 @@ private val SENTENCE_BOUNDARY = Regex("""([.!?])(\s+)|(\n+)""")
  */
 private const val SOFT_FLUSH_CHARS = 180
 
+/** The line that starts the list of web pages below an answer the brain looked up. */
+private val SOURCES_LINE =
+    Regex("""^[\s>#*_-]*sources?[\s*_:]*(?:$|[\[<]|https?://)""", RegexOption.IGNORE_CASE)
+
 /**
  * Feed streamed token text in; get complete sentences out.
  *
  * This is the latency trick: the first sentence starts speaking while the brain is still
- * generating the rest.
+ * generating the rest. A list of sources ends an answer, so nothing from its first line on is
+ * returned.
  */
 class SentenceChunker(private val softFlushChars: Int = SOFT_FLUSH_CHARS) {
     private val buffer = StringBuilder()
+    private var inSources = false
 
     /** Adds streamed text and returns zero or more sentences ready to speak. */
-    fun feed(text: String): List<String> {
+    fun feed(text: String): List<String> = withoutSources(split(text))
+
+    private fun withoutSources(chunks: List<String>): List<String> = chunks.filter { chunk ->
+        inSources = inSources || SOURCES_LINE.containsMatchIn(chunk)
+        !inSources
+    }
+
+    private fun split(text: String): List<String> {
         buffer.append(text)
         val out = ArrayList<String>()
         while (true) {
@@ -61,7 +74,9 @@ class SentenceChunker(private val softFlushChars: Int = SOFT_FLUSH_CHARS) {
     fun flush(): String? {
         val rest = buffer.toString().trim()
         buffer.setLength(0)
-        return rest.ifEmpty { null }
+        val spoken = withoutSources(listOf(rest)).firstOrNull { it.isNotEmpty() }
+        inSources = false
+        return spoken
     }
 }
 
@@ -95,6 +110,7 @@ private val MARKDOWN_RULES: List<Pair<Regex, String>> = listOf(
     Regex("""`([^`\n]+)`""") to "$1",                                  // inline code
     Regex("""!\[[^\]]*\]\([^)]*\)""") to " ",                         // images: drop
     Regex("""\[([^\]]+)\]\([^)]*\)""") to "$1",                       // links: keep text
+    Regex("""[(<]?https?://[^\s)>]+[)>]?""") to " ",                 // bare web addresses: drop
     Regex("""\*\*\*$STAR\*\*\*""") to "$1",
     Regex("""\*\*$STAR\*\*""") to "$1",                                // bold
     Regex("""(?<![$WORD*])\*$STAR\*(?![$WORD*])""") to "$1",           // italic

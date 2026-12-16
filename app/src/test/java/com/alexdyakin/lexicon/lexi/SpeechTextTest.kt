@@ -116,4 +116,42 @@ class SpeechTextTest {
         // A sentence that was nothing but markup must not reach the speech engine at all.
         assertEquals("", stripMarkdown("---"))
     }
+
+    private fun spoken(answer: String): List<String> {
+        val chunker = SentenceChunker()
+        return answer.flatMap { chunker.feed(it.toString()) } + listOfNotNull(chunker.flush())
+    }
+
+    @Test
+    fun `a list of sources is not spoken`() {
+        for (heading in listOf("Sources:", "**Sources:**", "## Sources", "Source:", "sources")) {
+            val answer = "It is cold.\n\n$heading\n- [The Weather](https://w.example/a)\n- https://b.example/c"
+            assertEquals(heading, listOf("It is cold."), spoken(answer))
+        }
+        assertEquals(listOf("It is cold."), spoken("It is cold.\nSources: https://w.example/a"))
+    }
+
+    @Test
+    fun `the word sources inside an answer is spoken`() {
+        assertEquals(
+            listOf("Sources of iron include beans.", "Sources: say historians, are rare."),
+            spoken("Sources of iron include beans.\nSources: say historians, are rare."),
+        )
+    }
+
+    @Test
+    fun `the next answer is spoken after one with sources`() {
+        val chunker = SentenceChunker()
+        chunker.feed("Cold.\nSources:\n- https://w.example")
+        chunker.flush()
+        assertEquals(listOf("Warm."), chunker.feed("Warm. "))
+    }
+
+    @Test
+    fun `web addresses are not spoken`() {
+        assertEquals("See for more.", stripMarkdown("See https://example.com/a?b=1 for more."))
+        assertEquals("Snow is likely .", stripMarkdown("Snow is likely (https://example.com/a)."))
+        assertEquals("", stripMarkdown("<https://example.com>"))
+        assertEquals("", stripMarkdown("[https://example.com](https://example.com)"))
+    }
 }

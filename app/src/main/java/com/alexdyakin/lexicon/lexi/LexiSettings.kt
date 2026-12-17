@@ -29,6 +29,8 @@ data class LexiSettings(
     /** The Obrenna project questions go to. Its settings on alison decide which model answers. */
     val projectId: String = DEFAULT_PROJECT_ID,
     val wakeThreshold: Float = DEFAULT_WAKE_THRESHOLD,
+    /** Whether weather and "near me" questions may say which city the phone is in. Off until the user switches it on. */
+    val sharesCity: Boolean = false,
 ) {
     /**
      * Where to reach the brain, in order. Plain `http://` addresses are left out: the app
@@ -100,6 +102,8 @@ class LexiSettingsStore @Inject constructor(@ApplicationContext context: Context
     fun setWakeThreshold(threshold: Float) =
         edit { putFloat(KEY_THRESHOLD, threshold.coerceIn(MIN_THRESHOLD, MAX_THRESHOLD)) }
 
+    fun setSharesCity(shares: Boolean) = edit { putBoolean(KEY_SHARES_CITY, shares) }
+
     fun setBrain(tunnelUrl: String, lanUrl: String, projectId: String) = edit {
         putString(KEY_TUNNEL, tunnelUrl.trim().ifEmpty { LexiSettings.DEFAULT_TUNNEL_URL })
         putString(KEY_LAN, lanUrl.trim())
@@ -119,6 +123,7 @@ class LexiSettingsStore @Inject constructor(@ApplicationContext context: Context
         lanUrl = prefs.getString(KEY_LAN, null) ?: LexiSettings.DEFAULT_LAN_URL,
         projectId = prefs.getString(KEY_PROJECT_ID, null) ?: LexiSettings.DEFAULT_PROJECT_ID,
         wakeThreshold = prefs.getFloat(KEY_THRESHOLD, LexiSettings.DEFAULT_WAKE_THRESHOLD),
+        sharesCity = prefs.getBoolean(KEY_SHARES_CITY, false),
     )
 
     companion object {
@@ -133,5 +138,6 @@ class LexiSettingsStore @Inject constructor(@ApplicationContext context: Context
         private const val KEY_LAN = "lan_url"
         private const val KEY_PROJECT_ID = "project_id"
         private const val KEY_THRESHOLD = "wake_threshold"
+        private const val KEY_SHARES_CITY = "shares_city"
     }
 }

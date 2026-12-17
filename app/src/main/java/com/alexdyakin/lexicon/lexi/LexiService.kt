@@ -73,6 +73,8 @@ class LexiService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            // Started again from the screen: the user may have just allowed the location.
+            null -> startForegroundCompat(notification(assistant.state.value))
             ACTION_ASK -> assistant.askNow()
             ACTION_TURN_OFF -> {
                 settings.setEnabled(false)
@@ -91,7 +93,14 @@ class LexiService : Service() {
 
     private fun startForegroundCompat(notification: Notification): Boolean = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            // Claimed only if it is used: Android refuses this type without the location permission.
+            val location = settings.settings.value.sharesCity && PlaceFinder.hasPermission(this)
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
+                    (if (location) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0),
+            )
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
@@ -107,17 +116,11 @@ class LexiService : Service() {
     }
 
     private fun notification(state: LexiState): Notification {
-        val open = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "lexi"),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Lexi")
             .setContentText(describe(state))
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentIntent(open)
+            .setContentIntent(openScreen(this))
             .setOngoing(true)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -157,6 +160,14 @@ class LexiService : Service() {
         fun stop(context: Context) {
             context.stopService(Intent(context, LexiService::class.java))
         }
+
+        /** Opens the app on Lexi's screen, from a notification. */
+        fun openScreen(context: Context): PendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "lexi"),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
 
         fun describe(state: LexiState): String = when (state) {
             LexiState.Off -> "Off"

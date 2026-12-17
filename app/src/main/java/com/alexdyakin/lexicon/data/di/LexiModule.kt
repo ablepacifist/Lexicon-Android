@@ -1,6 +1,7 @@
 package com.alexdyakin.lexicon.data.di
 
 import android.content.Context
+import androidx.core.content.edit
 import com.alexdyakin.lexicon.data.ApiUrls
 import com.alexdyakin.lexicon.lexi.BrainClient
 import com.alexdyakin.lexicon.lexi.LiveStreamFollower
@@ -9,6 +10,8 @@ import com.alexdyakin.lexicon.lexi.LexiMedia
 import com.alexdyakin.lexicon.lexi.LexiVoicePlayback
 import com.alexdyakin.lexicon.lexi.LexiconVoiceLibrary
 import com.alexdyakin.lexicon.lexi.SpeechModelInstaller
+import com.alexdyakin.lexicon.lexi.timers.TimerAlarmReceiver
+import com.alexdyakin.lexicon.lexi.timers.TimerStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.Module
 import dagger.Provides
@@ -61,6 +64,18 @@ object LexiModule {
         modelDir = context.filesDir.resolve("lexi/vosk"),
         workDir = context.cacheDir.resolve("lexi-speech-model"),
     )
+
+    @Provides
+    @Singleton
+    fun timerStore(@ApplicationContext context: Context): TimerStore {
+        val preferences = context.getSharedPreferences("lexi_timers", Context.MODE_PRIVATE)
+        return TimerStore(
+            saved = preferences.getString("timers", null),
+            // Not "apply": the process may end right after a timer was set, or after the alarm of one was handled.
+            save = { preferences.edit(commit = true) { putString("timers", it) } },
+            scheduleAlarm = { TimerAlarmReceiver.schedule(context, it) },
+        )
+    }
 
     /**
      * The spoken media commands, over the app's own library APIs and background player, so a

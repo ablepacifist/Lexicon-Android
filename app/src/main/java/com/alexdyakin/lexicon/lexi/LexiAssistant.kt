@@ -9,6 +9,11 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.alexdyakin.lexicon.lexi.timers.TimerHandler
+import com.alexdyakin.lexicon.lexi.timers.TimerRinger
+import com.alexdyakin.lexicon.lexi.timers.TimerStore
+import com.alexdyakin.lexicon.lexi.timers.isSilenceRequest
+import com.alexdyakin.lexicon.lexi.timers.matchTimerIntent
 import com.alexdyakin.lexicon.voice.VoiceSession
 import com.alexdyakin.lexicon.voice.VoiceState
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -82,7 +87,11 @@ class LexiAssistant @Inject constructor(
     private val speechModels: SpeechModelInstaller,
     private val media: LexiMedia,
     private val voiceCall: VoiceSession,
+    private val places: PlaceFinder,
+    private val ringer: TimerRinger,
+    timerStore: TimerStore,
 ) {
+    private val timers = TimerHandler(timerStore)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var session: Job? = null
 
@@ -308,6 +317,7 @@ class LexiAssistant @Inject constructor(
                             utterance.close()
                             question = null
                             if (heard.isEmpty()) {
+                                // A ringing timer goes on: this may have been a false wake.
                                 if (!cancelled) engines.cues.nothingHeard()
                                 engines.focus.release()
                                 backToWake(engines)
@@ -351,7 +361,32 @@ class LexiAssistant @Inject constructor(
             engines.speaker.speak(spoken)
         }
 
+        fun remember(reply: String, failed: Boolean = false) {
+            _turns.value = (listOf(LexiTurn(heard, reply, failed, System.currentTimeMillis())) + _turns.value)
+                .take(MAX_TURNS)
+        }
+
         try {
+            // Whoever talks to Lexi has heard the timer, whatever they say.
+            val wasRinging = ringer.ringing.value.isNotEmpty()
+            if (wasRinging) {
+                ringer.silence()
+                if (isSilenceRequest(heard)) {
+                    remember("Timer stopped.")
+                    return
+                }
+            }
+
+            // Before media: "stop the timer" must not stop the music.
+            val timerIntent = matchTimerIntent(heard, timers.hasTimers)
+            if (timerIntent != null) {
+                reply = timers.handle(timerIntent, justSilenced = wasRinging)
+                say(reply)
+                engines.speaker.awaitSilence()
+                remember(reply)
+                return
+            }
+
             // Media commands are answered here, before the brain is consulted at all. That is
             // what keeps music working when alison is off, and it saves a round trip to
             // another machine for "stop".
@@ -365,8 +400,7 @@ class LexiAssistant @Inject constructor(
                     spoken.append(if (spoken.isEmpty()) "" else " ").append(line)
                 }
                 Log.d(TAG, "media intent handled: $label")
-                _turns.value = (listOf(LexiTurn(heard, spoken.toString(), false, System.currentTimeMillis())) + _turns.value)
-                    .take(MAX_TURNS)
+                remember(spoken.toString())
                 return
             }
 
@@ -374,10 +408,11 @@ class LexiAssistant @Inject constructor(
                 val token = settingsStore.agentToken() ?: throw MissingToken()
                 val settings = settingsStore.settings.value
                 val chunker = SentenceChunker()
+                val place = if (settings.sharesCity && needsPlace(heard)) places.cityAndState() else null
                 val result = cancellableCall { register ->
                     brain.streamTurn(
                         request = BrainRequest(settings.bases, token, settings.projectId),
-                        message = heard,
+                        message = if (place == null) heard else withPlace(heard, place),
                         chatId = chatId,
                         onCall = register,
                     ) { token -> chunker.feed(token).forEach(::say) }
@@ -396,8 +431,7 @@ class LexiAssistant @Inject constructor(
                 say(reply)
             }
             engines.speaker.awaitSilence()
-            _turns.value = (listOf(LexiTurn(heard, reply, failed, System.currentTimeMillis())) + _turns.value)
-                .take(MAX_TURNS)
+            remember(reply, failed)
         } catch (e: CancellationException) {
             engines.speaker.stop()
             throw e
@@ -412,8 +446,7 @@ class LexiAssistant @Inject constructor(
                 say(reply)
                 engines.speaker.awaitSilence()
             }
-            _turns.value = (listOf(LexiTurn(heard, reply, true, System.currentTimeMillis())) + _turns.value)
-                .take(MAX_TURNS)
+            remember(reply, failed = true)
         } finally {
             engines.focus.release()
             if (turnScope?.isActive == true) backToWake(engines) else phase.set(Phase.WAKE)

@@ -9,6 +9,9 @@ import com.alexdyakin.lexicon.lexi.LexiSettingsStore
 import com.alexdyakin.lexicon.lexi.LexiState
 import com.alexdyakin.lexicon.lexi.LexiTurn
 import com.alexdyakin.lexicon.lexi.SpeechModelInstaller
+import com.alexdyakin.lexicon.lexi.timers.Timer
+import com.alexdyakin.lexicon.lexi.timers.TimerRinger
+import com.alexdyakin.lexicon.lexi.timers.TimerStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +23,8 @@ class LexiViewModel @Inject constructor(
     private val assistant: LexiAssistant,
     private val settingsStore: LexiSettingsStore,
     private val speechModels: SpeechModelInstaller,
+    private val timerStore: TimerStore,
+    private val timerRinger: TimerRinger,
 ) : ViewModel() {
 
     /** Megabytes the first switch-on has to download, so the screen can say so up front. */
@@ -32,6 +37,8 @@ class LexiViewModel @Inject constructor(
     val wakeScore: StateFlow<Float> = assistant.wakeScore
     val turns: StateFlow<List<LexiTurn>> = assistant.turns
     val settings: StateFlow<LexiSettings> = settingsStore.settings
+    val timers: StateFlow<List<Timer>> = timerStore.timers
+    val ringingTimers: StateFlow<List<Timer>> = timerRinger.ringing
 
     /** Call only once the microphone permission is granted. */
     fun turnOn() {
@@ -68,4 +75,15 @@ class LexiViewModel @Inject constructor(
         settingsStore.setBrain(tunnelUrl, lanUrl, projectId)
 
     fun setWakeThreshold(threshold: Float) = settingsStore.setWakeThreshold(threshold)
+
+    /** To switch it on, call only once the location permission is granted. */
+    fun setSharesCity(shares: Boolean) {
+        settingsStore.setSharesCity(shares)
+        // Lexi has to claim the location now, while the app is open; from the background Android refuses it.
+        if (state.value !is LexiState.Off && state.value !is LexiState.Failed) LexiService.start(context)
+    }
+
+    fun cancelTimer(timer: Timer) = timerStore.remove(listOf(timer))
+
+    fun stopRinging() = timerRinger.silence()
 }

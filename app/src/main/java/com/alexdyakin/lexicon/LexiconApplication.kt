@@ -1,6 +1,7 @@
 package com.alexdyakin.lexicon
 
 import android.app.Application
+import com.alexdyakin.lexicon.lexi.timers.TimerStore
 import com.alexdyakin.lexicon.media.AudiobookPlaybackPositionTracker
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -9,6 +10,9 @@ import javax.inject.Inject
 class LexiconApplication : Application() {
 	// Field injection eagerly starts app-lifetime audiobook resume tracking.
 	@Inject lateinit var audiobookPlaybackPositionTracker: AudiobookPlaybackPositionTracker
+
+	// Likewise: creating it schedules the next timer's alarm, which Android forgets when the phone restarts.
+	@Inject lateinit var timerStore: TimerStore
 
 	override fun onCreate() {
 		super.onCreate()

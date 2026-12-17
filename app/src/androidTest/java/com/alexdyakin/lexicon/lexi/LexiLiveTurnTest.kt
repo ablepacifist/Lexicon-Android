@@ -9,6 +9,8 @@ import com.alexdyakin.lexicon.data.LiveStreamState
 import com.alexdyakin.lexicon.data.MediaFile
 import com.alexdyakin.lexicon.data.SkipStreamRequest
 import com.alexdyakin.lexicon.data.bridge.BridgeCredentials
+import com.alexdyakin.lexicon.lexi.timers.TimerRinger
+import com.alexdyakin.lexicon.lexi.timers.TimerStore
 import com.alexdyakin.lexicon.voice.VoiceSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -98,6 +100,9 @@ class LexiLiveTurnTest {
             ),
             media = LexiMedia(NoLibrary, NoPlayback, NoFollowing),
             voiceCall = VoiceSession(BridgeConnection(http, SignedOut, Json)),
+            places = PlaceFinder(app),
+            ringer = TimerRinger(app),
+            timerStore = TimerStore(saved = null, save = {}, scheduleAlarm = {}),
         )
 
         val seen = Collections.synchronizedList(ArrayList<String>())
@@ -155,6 +160,9 @@ class LexiLiveTurnTest {
             ),
             media = LexiMedia(NoLibrary, NoPlayback, NoFollowing),
             voiceCall = VoiceSession(BridgeConnection(http, SignedOut, Json)),
+            places = PlaceFinder(app),
+            ringer = TimerRinger(app),
+            timerStore = TimerStore(saved = null, save = {}, scheduleAlarm = {}),
         )
 
         try {

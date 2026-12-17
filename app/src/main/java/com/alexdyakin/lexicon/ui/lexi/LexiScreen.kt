@@ -46,9 +46,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -73,8 +75,11 @@ import com.alexdyakin.lexicon.lexi.LexiSettings
 import com.alexdyakin.lexicon.lexi.LexiSettingsStore
 import com.alexdyakin.lexicon.lexi.LexiState
 import com.alexdyakin.lexicon.lexi.LexiTurn
+import com.alexdyakin.lexicon.lexi.PlaceFinder
+import com.alexdyakin.lexicon.lexi.timers.Timer
 import com.alexdyakin.lexicon.ui.components.ScreenScaffold
 import com.alexdyakin.lexicon.ui.components.SectionHeader
+import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
 
@@ -84,6 +89,8 @@ fun LexiScreen(onBack: () -> Unit, viewModel: LexiViewModel = hiltViewModel()) {
     val wakeScore by viewModel.wakeScore.collectAsState()
     val turns by viewModel.turns.collectAsState()
     val settings by viewModel.settings.collectAsState()
+    val timers by viewModel.timers.collectAsState()
+    val ringingTimers by viewModel.ringingTimers.collectAsState()
     val context = LocalContext.current
 
     // Re-checked on every state change, so the note disappears once the model is in place.
@@ -137,6 +144,10 @@ fun LexiScreen(onBack: () -> Unit, viewModel: LexiViewModel = hiltViewModel()) {
                 )
             }
 
+            if (timers.isNotEmpty() || ringingTimers.isNotEmpty()) {
+                item { TimersCard(timers, ringingTimers, viewModel::cancelTimer, viewModel::stopRinging) }
+            }
+
             item {
                 AskByTyping(enabled = state == LexiState.Listening, onAsk = viewModel::askText)
             }
@@ -158,12 +169,14 @@ fun LexiScreen(onBack: () -> Unit, viewModel: LexiViewModel = hiltViewModel()) {
             }
             item { SensitivityCard(settings.wakeThreshold, viewModel::setWakeThreshold) }
             item { BrainCard(settings, viewModel::saveBrain) }
+            item { LocationCard(settings.sharesCity, viewModel::setSharesCity) }
             item { BackgroundCard() }
             item {
                 Text(
                     "Audio never leaves this phone. The wake word and speech recognition run on the " +
                         "device; only the words of your question are sent to the brain. To look something " +
-                        "up, the brain may send a search to outside search services.",
+                        "up, the brain may send a search to outside search services. Your city is added " +
+                        "only if you switch that on above.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
@@ -378,6 +391,49 @@ private fun AskByTyping(enabled: Boolean, onAsk: (String) -> Unit) {
 }
 
 @Composable
+private fun TimersCard(timers: List<Timer>, ringing: List<Timer>, onCancel: (Timer) -> Unit, onStop: () -> Unit) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(250)
+        }
+    }
+    Card(colors = panelColors()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Timers", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            for (timer in ringing) TimerRow(timer, "Done")
+            if (ringing.isNotEmpty()) Button(onClick = onStop) { Text("Stop ringing") }
+            for (timer in timers) {
+                TimerRow(timer, countdown(timer.secondsLeft(now))) {
+                    TextButton(onClick = { onCancel(timer) }) { Text("Cancel") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimerRow(timer: Timer, status: String, action: @Composable () -> Unit = {}) {
+    Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            timer.label.replaceFirstChar(Char::uppercase),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        Text(status, style = MaterialTheme.typography.titleMedium)
+        action()
+    }
+}
+
+/** "1:05:09" or "4:30". */
+internal fun countdown(secondsLeft: Int): String {
+    val seconds = maxOf(0, secondsLeft)
+    return if (seconds < 3600) "%d:%02d".format(seconds / 60, seconds % 60)
+    else "%d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
+}
+
+@Composable
 private fun TurnCard(turn: LexiTurn) {
     Card(colors = panelColors()) {
         Column(Modifier.padding(14.dp)) {
@@ -512,6 +568,60 @@ private fun BrainCard(settings: LexiSettings, onSave: (String, String, String) -
     }
 }
 
+/** Off until the user switches it on: it is the only thing besides the question that Lexi ever sends. */
+@Composable
+private fun LocationCard(sharesCity: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    var denied by remember { mutableStateOf(false) }
+    val requestPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        denied = !granted
+        if (granted) onChange(true)
+    }
+    // The permission can be taken away in the phone's settings while the switch is still on.
+    val checked = sharesCity && PlaceFinder.hasPermission(context)
+
+    Card(colors = panelColors()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Use my current city",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = checked,
+                    onCheckedChange = { on ->
+                        denied = false
+                        if (on && !PlaceFinder.hasPermission(context)) {
+                            requestPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                        } else {
+                            onChange(on)
+                        }
+                    },
+                )
+            }
+            Text(
+                "Adds your city and state to questions about the weather or places near you, if you don't name a place. " +
+                    "The brain may search the web with it. Your exact position is never sent to the brain; your phone's " +
+                    "own address service gets it rounded to about a kilometre to find the city. When this is off, " +
+                    "Lexi answers for Rosemount, Minnesota.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            if (denied) {
+                Text(
+                    "Lexi needs the location permission for this. You can grant it in the app's settings.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+    }
+}
+
 /**
  * Android may pause a background app's network access to save battery, which would leave
  * Lexi hearing the question but unable to ask the brain.
@@ -552,7 +662,7 @@ private fun CommandsCard() {
         Column(Modifier.padding(16.dp)) {
             Text("Works without the brain", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "Music comes from your Lexicon library and is handled on the phone, so these work " +
+                "Timers and the music from your Lexicon library are handled on the phone, so these work " +
                     "even when alison is off:",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -564,6 +674,8 @@ private fun CommandsCard() {
                 "“Play the playlist Bane on shuffle”",
                 "“Join the live stream”  — skip then votes with the room",
                 "“Skip”  ·  “Stop”",
+                "“Set a pasta timer for 8 minutes”",
+                "“How long is left?”  ·  “Cancel the timer”",
             )) {
                 Text(
                     example,

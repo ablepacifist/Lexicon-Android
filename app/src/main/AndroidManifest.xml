@@ -24,7 +24,15 @@
          background. On API 34+ a microphone foreground service is refused without
          both this permission and the matching foregroundServiceType below. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Lets Lexi find the current city while it listens in the background, if the user switched that on. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Lexi's timers must ring on time while the phone sleeps, and survive a restart. Android 13 and later grant the
+         first without asking, Android 12 the second. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
     <!-- Lexi asks, from its own screen, to be exempt so the brain stays reachable with the
          screen off. The app is distributed outside Play, where this is restricted. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
@@ -84,7 +92,22 @@
         <service
             android:name=".lexi.LexiService"
             android:exported="false"
-            android:foregroundServiceType="microphone" />
+            android:foregroundServiceType="microphone|location" />
+
+        <!-- Lexi's timers: the receiver is called when one ends, the service makes the sound. Its type is the one for
+             alarms. With mediaPlayback, Android 15 crashes it when a timer ends just after the phone restarted. -->
+        <service
+            android:name=".lexi.timers.TimerRingService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
+        <receiver
+            android:name=".lexi.timers.TimerAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -18,6 +18,7 @@ import com.alexdyakin.lexicon.data.api.TorrentApi
 import com.alexdyakin.lexicon.data.api.LiveStreamApi
 import com.alexdyakin.lexicon.data.api.PokemonApi
 import com.alexdyakin.lexicon.data.api.NotificationApi
+import com.alexdyakin.lexicon.data.api.PushApi
 import com.alexdyakin.lexicon.data.api.AppUpdateApi
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
@@ -206,6 +207,9 @@ object NetworkModule {
 
     @Provides @Singleton
     fun notificationApi(@LexiconRetrofit r: Retrofit): NotificationApi = r.create(NotificationApi::class.java)
+
+    @Provides @Singleton
+    fun pushApi(@LexiconRetrofit r: Retrofit): PushApi = r.create(PushApi::class.java)
 
     @Provides @Singleton
     fun appUpdateApi(@LexiconRetrofit r: Retrofit): AppUpdateApi = r.create(AppUpdateApi::class.java)

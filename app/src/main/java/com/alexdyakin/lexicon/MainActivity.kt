@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalContext
 import android.widget.Toast
 import com.alexdyakin.lexicon.data.SessionExpiry
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +15,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -127,9 +129,14 @@ class MainActivity : ComponentActivity() {
     private val requestNotificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* no-op */ }
 
+    /** The screen a notification asked for: read at launch, and again when one is tapped while the app runs. */
+    private val requestedRoute = MutableStateFlow<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Not again after a rotation, which recreates the activity with the same intent.
+        if (savedInstanceState == null) requestedRoute.value = intent?.getStringExtra(EXTRA_ROUTE)
 
         askForNotificationPermission()
 
@@ -141,7 +148,7 @@ class MainActivity : ComponentActivity() {
                     tokenStore = tokenStore,
                     sessionEnder = sessionEnder,
                     sessionExpiry = sessionExpiry,
-                    initialRoute = intent?.getStringExtra(EXTRA_ROUTE),
+                    requestedRoute = requestedRoute,
                     skipLaunchSequence = intent?.getBooleanExtra(EXTRA_SKIP_LAUNCH, false) == true,
                     onSignedOut = {
                         // Lexi speaks to the brain as the signed-in user, so it must not
@@ -152,6 +159,13 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    // Reached when a notification's intent asks for single-top delivery (push notifications do).
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(EXTRA_ROUTE)?.let { requestedRoute.value = it }
     }
 
     /**
@@ -197,7 +211,7 @@ private fun LexiconApp(
     tokenStore: TokenStore,
     sessionEnder: SessionEnder,
     sessionExpiry: SessionExpiry,
-    initialRoute: String?,
+    requestedRoute: MutableStateFlow<String?>,
     skipLaunchSequence: Boolean = false,
     onSignedOut: () -> Unit,
 ) {
@@ -437,10 +451,12 @@ private fun LexiconApp(
     // Deep link from a notification, or from the screenshot sweep. Honoured only for a
     // signed-in user, and only for a route the graph actually holds — an unknown or
     // malformed extra is ignored rather than throwing.
-    LaunchedEffect(Unit) {
-        if (initialRoute.isNullOrBlank() || start != Routes.HOME) return@LaunchedEffect
-        if (initialRoute == Routes.HOME) return@LaunchedEffect
-        runCatching { navController.navigate(initialRoute) }
+    val route by requestedRoute.collectAsState()
+    LaunchedEffect(route) {
+        val wanted = route ?: return@LaunchedEffect
+        requestedRoute.value = null
+        if (wanted.isBlank() || wanted == Routes.HOME || !tokenStore.isLoggedIn) return@LaunchedEffect
+        runCatching { navController.navigate(wanted) }
     }
 
         if (launching) {

@@ -1,5 +1,8 @@
 package com.alexdyakin.lexicon.ui.profile
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -53,6 +56,9 @@ import com.alexdyakin.lexicon.data.ProfileRepository
 import com.alexdyakin.lexicon.data.TokenStore
 import com.alexdyakin.lexicon.data.fileNameFor
 import com.alexdyakin.lexicon.data.parseTimestampMillis
+import com.alexdyakin.lexicon.push.PhonePush
+import com.alexdyakin.lexicon.push.PhonePushState
+import com.alexdyakin.lexicon.push.PhonePushStatus
 import com.alexdyakin.lexicon.ui.components.ActionRow
 import com.alexdyakin.lexicon.ui.components.ConfirmDialog
 import com.alexdyakin.lexicon.ui.components.LexButton
@@ -111,9 +117,17 @@ class ProfileViewModel @Inject constructor(
     private val repository: ProfileRepository,
     private val appUpdateManager: AppUpdateManager,
     private val tokenStore: TokenStore,
+    private val phonePush: PhonePush,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ProfileUiState())
     val state: StateFlow<ProfileUiState> = _state.asStateFlow()
+
+    /** "Push to this phone": notifications while the app is closed, through a UnifiedPush app. */
+    val phonePushState: StateFlow<PhonePushState> = phonePush.state
+
+    fun turnOnPhonePush(activity: Activity) = phonePush.turnOn(activity)
+
+    fun turnOffPhonePush() = phonePush.turnOff()
 
     /** Who is signed in, for the header while the account details are still loading. */
     val signedInUsername: String get() = tokenStore.username.orEmpty()
@@ -353,6 +367,7 @@ private const val MAX_AVATAR_BYTES = 2L * 1024 * 1024
 @Composable
 fun ProfileScreen(onBack: () -> Unit, viewModel: ProfileViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsState()
+    val phonePushState by viewModel.phonePushState.collectAsState()
     var confirmRemoveAvatar by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -471,12 +486,10 @@ fun ProfileScreen(onBack: () -> Unit, viewModel: ProfileViewModel = hiltViewMode
                         SwitchRow("Voice joins", prefs.enableVoiceJoin, { viewModel.updatePrefs(prefs.copy(enableVoiceJoin = it)) }, enabled = !state.savingPrefs)
                         SwitchRow("Mentions of me", prefs.enableMention, { viewModel.updatePrefs(prefs.copy(enableMention = it)) }, enabled = !state.savingPrefs)
                         SwitchRow("Now playing (music)", prefs.enableMusic, { viewModel.updatePrefs(prefs.copy(enableMusic = it)) }, enabled = !state.savingPrefs)
-                        // No push switch: the app has no push (and will not use Firebase).
-                        // Notifications arrive through the live feed while the app is open.
-                        Text(
-                            "These arrive while the app is open.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        PhonePushRow(
+                            pushState = phonePushState,
+                            onTurnOn = { context.findActivity()?.let(viewModel::turnOnPhonePush) },
+                            onTurnOff = viewModel::turnOffPhonePush,
                         )
                     }
                 }
@@ -655,4 +668,41 @@ private fun UpdateCard(
             LexButton("Dismiss", onClick = onDismissNotice, tone = LexTone.Quiet)
         }
     }
+}
+
+/**
+ * Push without Google: a UnifiedPush app such as ntfy delivers Lexicon's notifications while the
+ * app is closed. Which kinds arrive is still set by the switches above.
+ */
+@Composable
+private fun PhonePushRow(pushState: PhonePushState, onTurnOn: () -> Unit, onTurnOff: () -> Unit) {
+    val connecting = pushState.status == PhonePushStatus.Connecting
+    SwitchRow(
+        "Push to this phone",
+        checked = pushState.status == PhonePushStatus.On || connecting,
+        onCheckedChange = { turnOn -> if (turnOn) onTurnOn() else onTurnOff() },
+        enabled = !connecting,
+    )
+    val hint = when {
+        pushState.message != null -> pushState.message
+        connecting -> "Connecting to your push app..."
+        pushState.status == PhonePushStatus.On -> "These also arrive while the app is closed."
+        else -> "These arrive while the app is open. Turn on push to get them while it's closed too; it needs a UnifiedPush app such as ntfy."
+    }
+    val isProblem = pushState.status == PhonePushStatus.Failed || pushState.status == PhonePushStatus.NoPushApp
+    Text(
+        hint,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (isProblem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** The screen's Activity; picking a push app opens it from there. */
+private fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
 }

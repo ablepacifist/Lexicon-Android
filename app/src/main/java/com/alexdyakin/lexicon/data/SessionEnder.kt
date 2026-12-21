@@ -6,6 +6,7 @@ import com.alexdyakin.lexicon.data.api.AuthApi
 import com.alexdyakin.lexicon.data.bridge.BridgeRepository
 import com.alexdyakin.lexicon.data.di.BaseOkHttp
 import com.alexdyakin.lexicon.media.PlayerConnection
+import com.alexdyakin.lexicon.push.PhonePush
 import com.alexdyakin.lexicon.voice.VoiceService
 import com.alexdyakin.lexicon.voice.VoiceSession
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,11 +35,16 @@ class SessionEnder @Inject constructor(
     private val voice: VoiceSession,
     private val notifications: NotificationRepository,
     private val player: PlayerConnection,
+    private val phonePush: PhonePush,
     private val cookies: CookieManager,
     @BaseOkHttp private val http: OkHttpClient,
     @ApplicationContext private val context: Context,
 ) {
     suspend fun signOut() {
+        // This phone's push address goes first, while the token can still remove it on the server;
+        // otherwise the next person to sign in here would get the old account's notifications.
+        withTimeoutOrNull(LOGOUT_TIMEOUT_MS) { phonePush.signOut() }
+
         // The server first, while the token still authenticates the request; it revokes the
         // bearer token along with the session. Bounded, so a dead network cannot trap the
         // user in the app: everything below happens regardless.

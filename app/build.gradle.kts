@@ -207,6 +207,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.activity.compose)
 
     implementation(platform(libs.androidx.compose.bom))
@@ -246,6 +247,9 @@ dependencies {
     // Both are fully on-device; only the transcript ever leaves the phone.
     implementation(libs.onnxruntime.android)
     implementation(libs.vosk.android)
+    // The connector asks for the desktop build of Tink, which clashes with the Android build security-crypto uses.
+    implementation(libs.unifiedpush.connector) { exclude(group = "com.google.crypto.tink", module = "tink") }
+    implementation(libs.tink.android)
 
     testImplementation("junit:junit:4.13.2")
     testImplementation(libs.okhttp.mockwebserver)

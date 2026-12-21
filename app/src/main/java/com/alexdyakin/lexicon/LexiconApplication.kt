@@ -3,6 +3,7 @@ package com.alexdyakin.lexicon
 import android.app.Application
 import com.alexdyakin.lexicon.lexi.timers.TimerStore
 import com.alexdyakin.lexicon.media.AudiobookPlaybackPositionTracker
+import com.alexdyakin.lexicon.push.PhonePush
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -14,7 +15,11 @@ class LexiconApplication : Application() {
 	// Likewise: creating it schedules the next timer's alarm, which Android forgets when the phone restarts.
 	@Inject lateinit var timerStore: TimerStore
 
+	@Inject lateinit var phonePush: PhonePush
+
 	override fun onCreate() {
 		super.onCreate()
+		// UnifiedPush asks apps to register again at every start, which brings back a lost push address.
+		phonePush.renewRegistration()
 	}
 }

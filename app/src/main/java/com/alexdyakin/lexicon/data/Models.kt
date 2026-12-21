@@ -73,6 +73,20 @@ data class NotificationPrefs(
     val enableMention: Boolean = true, val enableMusic: Boolean = false, val enablePush: Boolean = true,
 )
 
+/** The server's public VAPID key; push apps use it to check that a push really comes from Lexicon. */
+@Serializable
+data class VapidKey(val publicKey: String)
+
+/** The encryption keys a UnifiedPush app generated for this phone (RFC 8291), base64url without padding. */
+@Serializable
+data class PushKeys(val p256dh: String, val auth: String)
+
+@Serializable
+data class PushSubscriptionRequest(val userId: Int, val endpoint: String, val keys: PushKeys, val userAgent: String)
+
+@Serializable
+data class PushUnsubscribeRequest(val endpoint: String)
+
 @Serializable
 data class AppNotification(
     val id: Long = 0,

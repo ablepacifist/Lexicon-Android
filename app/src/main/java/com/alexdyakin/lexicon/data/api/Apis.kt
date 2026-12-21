@@ -68,6 +68,9 @@ import com.alexdyakin.lexicon.data.AvatarResponse
 import com.alexdyakin.lexicon.data.RemoveAvatarRequest
 import com.alexdyakin.lexicon.data.AppNotification
 import com.alexdyakin.lexicon.data.UnreadNotificationCount
+import com.alexdyakin.lexicon.data.PushSubscriptionRequest
+import com.alexdyakin.lexicon.data.PushUnsubscribeRequest
+import com.alexdyakin.lexicon.data.VapidKey
 import com.alexdyakin.lexicon.data.PokemonSpecies
 import com.alexdyakin.lexicon.data.PlayerItem
 import com.alexdyakin.lexicon.data.ShopItem
@@ -340,6 +343,13 @@ interface NotificationApi {
     @GET("api/notifications/unread-count") suspend fun unreadCount(@Query("userId") userId: Int): UnreadNotificationCount
     @POST("api/notifications/read-all") suspend fun markAllRead(@Query("userId") userId: Int)
 
+}
+
+/** Registers this phone's UnifiedPush address, so Lexicon can send it notifications while the app is closed. */
+interface PushApi {
+    @GET("api/push/vapid-key") suspend fun vapidKey(): VapidKey
+    @POST("api/push/subscribe") suspend fun subscribe(@Body subscription: PushSubscriptionRequest)
+    @POST("api/push/unsubscribe") suspend fun unsubscribe(@Body request: PushUnsubscribeRequest)
 }
 
 interface AlchemyApi {

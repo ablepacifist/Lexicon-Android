@@ -30,6 +30,11 @@
 # ── Media3 session commands are matched by name across the service boundary ─────────
 -keep class com.alexdyakin.lexicon.media.** { *; }
 
+# ── Home-screen widgets: each widget type must stay its own class ──────────────────
+# Glance finds the placed widgets of a type by its GlanceAppWidget class. R8 merged the widget classes into one,
+# so redrawing one type (Now playing, Notifications) redrew every widget on the home screen with its content.
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget
+
 # Readable stack traces from testers' crash reports.
 -keepattributes SourceFile, LineNumberTable
 -renamesourcefileattribute SourceFile

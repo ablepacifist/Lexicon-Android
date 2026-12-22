@@ -36,6 +36,7 @@ class LexiViewModel @Inject constructor(
     val state: StateFlow<LexiState> = assistant.state
     val wakeScore: StateFlow<Float> = assistant.wakeScore
     val turns: StateFlow<List<LexiTurn>> = assistant.turns
+    val canSpeak: StateFlow<Boolean> = assistant.canSpeak
     val settings: StateFlow<LexiSettings> = settingsStore.settings
     val timers: StateFlow<List<Timer>> = timerStore.timers
     val ringingTimers: StateFlow<List<Timer>> = timerRinger.ringing

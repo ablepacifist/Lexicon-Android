@@ -103,6 +103,10 @@ class LexiAssistant @Inject constructor(
     private val _wakeScore = MutableStateFlow(0f)
     val wakeScore: StateFlow<Float> = _wakeScore.asStateFlow()
 
+    /** False while Lexi runs on a phone with no text-to-speech app, so its answers are only shown, not spoken. */
+    private val _canSpeak = MutableStateFlow(true)
+    val canSpeak: StateFlow<Boolean> = _canSpeak.asStateFlow()
+
     private val _turns = MutableStateFlow<List<LexiTurn>>(emptyList())
     val turns: StateFlow<List<LexiTurn>> = _turns.asStateFlow()
 
@@ -248,10 +252,11 @@ class LexiAssistant @Inject constructor(
             try {
                 _state.value = LexiState.Starting("Warming up the voice…")
                 val speaker = withContext(Dispatchers.Main) { Speaker(context) }
-                if (!speaker.awaitReady()) {
-                    speaker.close()
-                    error("This phone has no working text-to-speech voice.")
-                }
+                // Phones without Google, such as LineageOS, often have no text-to-speech app. Lexi still runs then:
+                // the speaker stays silent and the answers only show on Lexi's screen.
+                val speakerReady = speaker.awaitReady()
+                if (!speakerReady) Log.w(TAG, "No text-to-speech engine, so Lexi answers in text only")
+                _canSpeak.value = speakerReady
                 return Engines(models, transcriber, speaker, Cues(), TurnFocus(context))
             } catch (e: Throwable) {
                 models.close()

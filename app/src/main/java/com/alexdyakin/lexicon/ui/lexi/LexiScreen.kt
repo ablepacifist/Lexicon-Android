@@ -88,6 +88,7 @@ fun LexiScreen(onBack: () -> Unit, viewModel: LexiViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsState()
     val wakeScore by viewModel.wakeScore.collectAsState()
     val turns by viewModel.turns.collectAsState()
+    val canSpeak by viewModel.canSpeak.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val timers by viewModel.timers.collectAsState()
     val ringingTimers by viewModel.ringingTimers.collectAsState()
@@ -117,6 +118,8 @@ fun LexiScreen(onBack: () -> Unit, viewModel: LexiViewModel = hiltViewModel()) {
         }
     }
 
+    val running = state !is LexiState.Off && state !is LexiState.Failed
+
     ScreenScaffold("Lexi", onBack) { padding ->
         LazyColumn(
             contentPadding = PaddingValues(
@@ -132,7 +135,7 @@ fun LexiScreen(onBack: () -> Unit, viewModel: LexiViewModel = hiltViewModel()) {
                     state = state,
                     wakeScore = wakeScore,
                     threshold = settings.wakeThreshold,
-                    running = state !is LexiState.Off && state !is LexiState.Failed,
+                    running = running,
                     onToggle = { on -> if (on) switchOn() else viewModel.turnOff() },
                     onAsk = viewModel::askNow,
                     onCancel = viewModel::cancelTurn,
@@ -142,6 +145,10 @@ fun LexiScreen(onBack: () -> Unit, viewModel: LexiViewModel = hiltViewModel()) {
                         "${viewModel.speechModelMb} MB speech model. Best done on Wi-Fi; " +
                         "it is kept afterwards and survives app updates.",
                 )
+            }
+
+            if (running && !canSpeak) {
+                item { NoVoiceCard() }
             }
 
             if (timers.isNotEmpty() || ringingTimers.isNotEmpty()) {
@@ -359,6 +366,19 @@ private fun WakeMeter(score: Float, threshold: Float) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun NoVoiceCard() {
+    Card(colors = panelColors()) {
+        Text(
+            "This phone has no text-to-speech app, so Lexi shows its answers below instead of saying them. " +
+                "To hear them, install a voice such as RHVoice or eSpeak NG from F-Droid, choose it under " +
+                "Text-to-speech output in the phone's Settings, then switch Lexi off and on.",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(12.dp),
         )
     }
 }

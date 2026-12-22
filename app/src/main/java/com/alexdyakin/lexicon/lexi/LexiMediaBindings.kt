@@ -84,7 +84,8 @@ class LexiVoicePlayback @Inject constructor(
     private val player: PlayerConnection,
 ) : VoicePlayback {
 
-    override val isPlaying: Boolean get() = player.state.value.isPlaying
+    // Lexi pauses the music while it listens, so the player is never actually playing when a command arrives.
+    override val isPlaying: Boolean get() = player.state.value.wantsToPlay
 
     // Media3's controller may only be touched from the thread it was built on, and silently
     // drops calls from any other — no crash, no log, nothing plays. A voice turn runs on a

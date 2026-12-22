@@ -8,6 +8,10 @@ import java.io.IOException
 
 /** What Lexi can do to the player. An interface so the rules below are testable off-device. */
 interface VoicePlayback {
+    /**
+     * True when something is playing, including while it is paused only because Lexi has the audio to listen and
+     * answer. A spoken "skip" always arrives during that pause.
+     */
     val isPlaying: Boolean
 
     /**

@@ -40,12 +40,14 @@ enum class PushChannel(val id: String, val displayName: String, val important: B
     Mentions("push_mention", "Mentions of me", important = true),
     VoiceJoins("push_voice_join", "Voice joins", important = false),
     NowPlaying("push_music", "Now playing (music)", important = false),
+    WeatherAlerts("push_weather_alert", "Weather alerts", important = true),
     Other("push_other", "Other notifications", important = false);
 
     /** The screen a push, or a notification on the widget, of this kind opens. */
     val route: String get() = when (this) {
         Messages, Mentions, VoiceJoins -> Routes.VOICE
         NowPlaying -> Routes.MUSIC_STREAM
+        WeatherAlerts -> Routes.WEATHER
         Other -> Routes.NOTIFICATIONS
     }
 
@@ -55,6 +57,7 @@ enum class PushChannel(val id: String, val displayName: String, val important: B
             "mention" -> Mentions
             "voice_join" -> VoiceJoins
             "music" -> NowPlaying
+            "weather_alert" -> WeatherAlerts
             else -> Other
         }
     }

@@ -14,6 +14,7 @@ import com.alexdyakin.lexicon.data.api.MediaApi
 import com.alexdyakin.lexicon.data.api.PlaybackApi
 import com.alexdyakin.lexicon.data.api.PlaylistApi
 import com.alexdyakin.lexicon.data.api.ProfileApi
+import com.alexdyakin.lexicon.data.api.WeatherApi
 import com.alexdyakin.lexicon.data.api.TorrentApi
 import com.alexdyakin.lexicon.data.api.LiveStreamApi
 import com.alexdyakin.lexicon.data.api.PokemonApi
@@ -210,6 +211,9 @@ object NetworkModule {
 
     @Provides @Singleton
     fun pushApi(@LexiconRetrofit r: Retrofit): PushApi = r.create(PushApi::class.java)
+
+    @Provides @Singleton
+    fun weatherApi(@LexiconRetrofit r: Retrofit): WeatherApi = r.create(WeatherApi::class.java)
 
     @Provides @Singleton
     fun appUpdateApi(@LexiconRetrofit r: Retrofit): AppUpdateApi = r.create(AppUpdateApi::class.java)

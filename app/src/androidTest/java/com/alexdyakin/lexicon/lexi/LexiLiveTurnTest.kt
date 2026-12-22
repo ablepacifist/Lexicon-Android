@@ -69,7 +69,7 @@ class LexiLiveTurnTest {
 
     private object NoPlayback : VoicePlayback {
         override val isPlaying = false
-        override suspend fun play(tracks: List<MediaFile>, shuffle: Boolean, startPositionMs: Long) = Unit
+        override suspend fun play(tracks: List<MediaFile>, shuffle: Boolean, startPositionMs: Long, remember: Boolean) = Unit
         override suspend fun next() = Unit
         override suspend fun stop() = Unit
     }
@@ -77,6 +77,10 @@ class LexiLiveTurnTest {
     private object NoFollowing : LiveStreamFollowing {
         override fun start(onTrack: suspend (MediaFile) -> Unit) = Unit
         override fun stop() = Unit
+    }
+
+    private object NoWeather : SpokenWeatherSource {
+        override suspend fun spokenWeather(question: String): String? = null
     }
 
     @Test
@@ -103,6 +107,7 @@ class LexiLiveTurnTest {
             places = PlaceFinder(app),
             ringer = TimerRinger(app),
             timerStore = TimerStore(saved = null, save = {}, scheduleAlarm = {}),
+            weather = NoWeather,
         )
 
         val seen = Collections.synchronizedList(ArrayList<String>())
@@ -163,6 +168,7 @@ class LexiLiveTurnTest {
             places = PlaceFinder(app),
             ringer = TimerRinger(app),
             timerStore = TimerStore(saved = null, save = {}, scheduleAlarm = {}),
+            weather = NoWeather,
         )
 
         try {

@@ -9,4 +9,6 @@
     <string name="widget_now_playing_description">Control the music, or resume your last playlist.</string>
     <string name="widget_notifications_label">Notifications</string>
     <string name="widget_notifications_description">Your unread count and latest notifications.</string>
+    <string name="widget_weather_label">Weather</string>
+    <string name="widget_weather_description">Now and the next few hours at your weather place.</string>
 </resources>

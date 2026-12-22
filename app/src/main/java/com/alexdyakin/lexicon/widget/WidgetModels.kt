@@ -3,6 +3,9 @@ package com.alexdyakin.lexicon.widget
 import com.alexdyakin.lexicon.Routes
 import com.alexdyakin.lexicon.data.AppNotification
 import com.alexdyakin.lexicon.data.MediaKind
+import com.alexdyakin.lexicon.data.WeatherAlert
+import com.alexdyakin.lexicon.data.WeatherAnswer
+import com.alexdyakin.lexicon.data.WeatherReport
 import com.alexdyakin.lexicon.lexi.timers.Timer
 import com.alexdyakin.lexicon.media.LastQueue
 import com.alexdyakin.lexicon.media.PlayerState
@@ -13,6 +16,7 @@ import kotlinx.serialization.Serializable
 
 const val TIMERS_SHOWN = 3
 const val NOTIFICATIONS_SHOWN = 3
+const val WEATHER_HOURS_SHOWN = 4
 
 sealed interface LexiWidgetModel {
     data object SignedOut : LexiWidgetModel
@@ -96,6 +100,85 @@ fun notificationsModel(signedIn: Boolean, saved: SavedNotifications?, lastFetchF
         unreadCount = saved.unreadCount,
         lines = saved.items.take(NOTIFICATIONS_SHOWN).map {
             NotificationLine(it.title, it.body, PushChannel.forType(it.type).route, it.createdAt)
+        },
+        offlineSinceMillis = saved.fetchedAtMillis.takeIf { lastFetchFailed },
+    )
+}
+
+/**
+ * The weather last fetched, kept on the phone so the widget has something to show while offline. Only what the widget
+ * shows is kept: the next few hours, today's day and night, and the names of the alerts.
+ */
+@Serializable
+data class SavedWeather(
+    val enabled: Boolean = false,
+    val report: WeatherReport? = null,
+    val fetchedAtMillis: Long = 0,
+) {
+    companion object {
+        fun from(answer: WeatherAnswer, fetchedAtMillis: Long) = SavedWeather(
+            enabled = answer.enabled,
+            report = answer.weather?.let { report ->
+                report.copy(
+                    hourly = report.hourly.take(WEATHER_HOURS_SHOWN),
+                    daily = report.daily.take(2),
+                    alerts = report.alerts.map { WeatherAlert(event = it.event) },
+                )
+            },
+            fetchedAtMillis = fetchedAtMillis,
+        )
+    }
+}
+
+data class WeatherHourLine(val time: String, val temperature: String, val precipitationChance: String?)
+
+sealed interface WeatherWidgetModel {
+    data object SignedOut : WeatherWidgetModel
+
+    /** Nothing fetched yet, and nothing saved from before. */
+    data object Loading : WeatherWidgetModel
+
+    /** The player has no weather place. */
+    data object TurnedOff : WeatherWidgetModel
+
+    /** [offlineSinceMillis] is when the shown weather was fetched, if the latest try failed; null when it's current. */
+    data class Ready(
+        val place: String,
+        val temperature: String,
+        val description: String?,
+        val feelsLike: String?,
+        val highAndLow: String?,
+        val summary: String?,
+        val alert: String?,
+        val hours: List<WeatherHourLine>,
+        val offlineSinceMillis: Long?,
+    ) : WeatherWidgetModel
+}
+
+fun weatherWidgetModel(signedIn: Boolean, saved: SavedWeather?, lastFetchFailed: Boolean): WeatherWidgetModel {
+    if (!signedIn) return WeatherWidgetModel.SignedOut
+    if (saved == null) return WeatherWidgetModel.Loading
+    if (!saved.enabled) return WeatherWidgetModel.TurnedOff
+    val report = saved.report ?: return WeatherWidgetModel.Loading
+    val unit = report.temperatureUnit
+    val high = report.daily.firstOrNull { it.daytime }?.temperature
+    val low = report.daily.firstOrNull { !it.daytime }?.temperature
+    return WeatherWidgetModel.Ready(
+        place = report.place,
+        temperature = report.current?.temperature?.let { "$it$unit" } ?: "--",
+        description = report.current?.description,
+        feelsLike = report.current?.let { current ->
+            current.feelsLike?.takeIf { it != current.temperature }?.let { "Feels like $it$unit" }
+        },
+        highAndLow = listOfNotNull(high?.let { "High $it" }, low?.let { "Low $it" }).joinToString(", ").ifEmpty { null },
+        summary = report.summary,
+        alert = report.alerts.joinToString(", ") { it.event }.ifEmpty { null },
+        hours = report.hourly.take(WEATHER_HOURS_SHOWN).map { hour ->
+            WeatherHourLine(
+                time = hour.timeLabel,
+                temperature = hour.temperature?.let { "$it$unit" } ?: "--",
+                precipitationChance = hour.precipitationChance?.takeIf { it > 0 }?.let { "$it%" },
+            )
         },
         offlineSinceMillis = saved.fetchedAtMillis.takeIf { lastFetchFailed },
     )

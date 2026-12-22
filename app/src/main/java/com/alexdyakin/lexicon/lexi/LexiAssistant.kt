@@ -90,6 +90,7 @@ class LexiAssistant @Inject constructor(
     private val places: PlaceFinder,
     private val ringer: TimerRinger,
     timerStore: TimerStore,
+    private val weather: SpokenWeatherSource,
 ) {
     private val timers = TimerHandler(timerStore)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -402,6 +403,20 @@ class LexiAssistant @Inject constructor(
                 Log.d(TAG, "media intent handled: $label")
                 remember(spoken.toString())
                 return
+            }
+
+            // Weather at the player's own weather place comes from Lexicon, so it works while the brain is off. When
+            // Lexicon can't answer, or the weather is off, the brain gets the question as before.
+            if (isLocalWeatherQuestion(heard)) {
+                val answer = weather.spokenWeather(heard)
+                if (answer != null) {
+                    val chunker = SentenceChunker()
+                    chunker.feed(answer).forEach(::say)
+                    chunker.flush()?.let(::say)
+                    engines.speaker.awaitSilence()
+                    remember(answer)
+                    return
+                }
             }
 
             try {

@@ -9,6 +9,10 @@ import com.alexdyakin.lexicon.lexi.LiveStreamFollowing
 import com.alexdyakin.lexicon.lexi.LexiMedia
 import com.alexdyakin.lexicon.lexi.LexiVoicePlayback
 import com.alexdyakin.lexicon.lexi.LexiconVoiceLibrary
+import com.alexdyakin.lexicon.lexi.PlaceFinder
+import com.alexdyakin.lexicon.lexi.PositionSource
+import com.alexdyakin.lexicon.lexi.SpokenWeatherSource
+import com.alexdyakin.lexicon.data.WeatherRepository
 import com.alexdyakin.lexicon.lexi.SpeechModelInstaller
 import com.alexdyakin.lexicon.lexi.timers.TimerAlarmReceiver
 import com.alexdyakin.lexicon.lexi.timers.TimerStore
@@ -28,6 +32,13 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object LexiModule {
+
+    /** The weather follows the phone with the same position finder Lexi uses for "near me" questions. */
+    @Provides
+    fun positionSource(placeFinder: PlaceFinder): PositionSource = placeFinder
+
+    @Provides
+    fun spokenWeatherSource(weather: WeatherRepository): SpokenWeatherSource = weather
 
     /**
      * The same timeouts as the Pi's client: a short connect so an unreachable base fails

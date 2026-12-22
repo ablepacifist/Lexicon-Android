@@ -37,8 +37,17 @@ import kotlin.math.roundToInt
  * The phone's own address service turns the position into a city. It is an online service, so it gets the position rounded
  * to about a kilometre. The brain only ever gets the city.
  */
+/** A position rounded to two decimals, about a kilometre. */
+data class ApproximatePosition(val latitude: Double, val longitude: Double)
+
+/** Where the phone is, roughly. [PlaceFinder] in the app; something simpler in tests. */
+interface PositionSource {
+    /** The phone's position rounded to about a kilometre; null if that is unknown, not allowed or takes too long. */
+    suspend fun approximatePosition(): ApproximatePosition?
+}
+
 @Singleton
-class PlaceFinder @Inject constructor(@ApplicationContext private val context: Context) {
+class PlaceFinder @Inject constructor(@ApplicationContext private val context: Context) : PositionSource {
 
     /** "Chicago, Illinois", or null if that is unknown or takes too long. */
     suspend fun cityAndState(): String? = withTimeoutOrNull(TIMEOUT_MILLIS) {
@@ -48,6 +57,17 @@ class PlaceFinder @Inject constructor(@ApplicationContext private val context: C
             throw e
         } catch (e: Exception) {
             Log.w("Lexi", "Could not find the city: ${e.javaClass.simpleName}")
+            null
+        }
+    }
+
+    override suspend fun approximatePosition(): ApproximatePosition? = withTimeoutOrNull(TIMEOUT_MILLIS) {
+        try {
+            position()?.let { ApproximatePosition(round(it.latitude), round(it.longitude)) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("Lexi", "Could not find the position: ${e.javaClass.simpleName}")
             null
         }
     }

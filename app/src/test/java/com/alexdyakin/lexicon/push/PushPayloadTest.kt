@@ -16,6 +16,7 @@ class PushPayloadTest {
         assertEquals(Routes.VOICE, PushChannel.forType("mention").route)
         assertEquals(Routes.VOICE, PushChannel.forType("voice_join").route)
         assertEquals(Routes.MUSIC_STREAM, PushChannel.forType("music").route)
+        assertEquals(Routes.WEATHER, PushChannel.forType("weather_alert").route)
         assertEquals(Routes.NOTIFICATIONS, PushChannel.forType("event_created").route)
         assertEquals(Routes.NOTIFICATIONS, PushChannel.forType(null).route)
     }
@@ -35,6 +36,14 @@ class PushPayloadTest {
         assertEquals(PushChannel.VoiceJoins, PushChannel.forType("voice_join"))
         assertEquals(PushChannel.NowPlaying, PushChannel.forType("music"))
         assertEquals(Routes.MUSIC_STREAM, parse("""{"title":"Now playing","data":{"type":"music"}}""")!!.route)
+    }
+
+    @Test
+    fun aWeatherAlertIsAnImportantNotificationOfItsOwnThatOpensTheWeather() {
+        val payload = parse("""{"title":"Winter Storm Warning for Minneapolis, MN","body":"Heavy snow","url":"/weather","data":{"type":"weather_alert"}}""")!!
+        assertEquals(PushChannel.WeatherAlerts, payload.channel)
+        assertEquals(true, payload.channel.important)
+        assertEquals(Routes.WEATHER, payload.route)
     }
 
     @Test

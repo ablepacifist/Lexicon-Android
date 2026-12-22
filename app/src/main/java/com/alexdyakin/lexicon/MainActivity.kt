@@ -44,6 +44,7 @@ import com.alexdyakin.lexicon.data.TokenStore
 import com.alexdyakin.lexicon.lexi.LexiService
 import com.alexdyakin.lexicon.lexi.LexiSettingsStore
 import com.alexdyakin.lexicon.ui.lexi.LexiScreen
+import com.alexdyakin.lexicon.ui.weather.WeatherScreen
 import com.alexdyakin.lexicon.ui.components.LaunchSequence
 import com.alexdyakin.lexicon.ui.alchemy.AlchemyScreen
 import com.alexdyakin.lexicon.ui.alchemy.KnowledgeBookScreen
@@ -115,6 +116,7 @@ object Routes {
     const val POKEMON_MAP = "pokemon-map"
     const val VOICE = "voice"
     const val LEXI = "lexi"
+    const val WEATHER = "weather"
 }
 
 @AndroidEntryPoint
@@ -446,6 +448,7 @@ private fun LexiconApp(
         composable(Routes.POKEMON_DETAIL) { entry -> PokemonDetailScreen(entry.arguments?.getString("id")?.toLongOrNull() ?: 0, onBack = { navController.popBackStack() }) }
         composable(Routes.VOICE) { VoiceScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.LEXI) { LexiScreen(onBack = { navController.popBackStack() }) }
+        composable(Routes.WEATHER) { WeatherScreen(onBack = { navController.popBackStack() }) }
     }
 
     // Deep link from a notification, or from the screenshot sweep. Honoured only for a

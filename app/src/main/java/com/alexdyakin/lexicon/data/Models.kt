@@ -71,6 +71,7 @@ data class PokemonPlayerStats(
 data class NotificationPrefs(
     val userId: Int = 0, val enableMessage: Boolean = true, val enableVoiceJoin: Boolean = true,
     val enableMention: Boolean = true, val enableMusic: Boolean = false, val enablePush: Boolean = true,
+    val enableWeatherAlert: Boolean = true,
 )
 
 /** The server's public VAPID key; push apps use it to check that a push really comes from Lexicon. */

@@ -37,4 +37,12 @@ class PlaceQuestionsTest {
             "who sang purple rain", "near misses in history", "tell me a joke", "",
         )) assertFalse(question, needsPlace(question))
     }
+
+    @Test
+    fun `weather questions with no place are answered for the player's weather place`() {
+        for (question in listOf("what's the weather", "will it snow tomorrow", "do I need an umbrella today", "how cold is it outside"))
+            assertTrue(question, isLocalWeatherQuestion(question))
+        for (question in listOf("what's the weather in chicago", "find a pizza place near me", "who sang purple rain", "tell me a joke"))
+            assertFalse(question, isLocalWeatherQuestion(question))
+    }
 }

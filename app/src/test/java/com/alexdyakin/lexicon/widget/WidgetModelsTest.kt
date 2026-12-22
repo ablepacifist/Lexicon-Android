@@ -2,7 +2,13 @@ package com.alexdyakin.lexicon.widget
 
 import com.alexdyakin.lexicon.Routes
 import com.alexdyakin.lexicon.data.AppNotification
+import com.alexdyakin.lexicon.data.CurrentWeather
 import com.alexdyakin.lexicon.data.MediaFile
+import com.alexdyakin.lexicon.data.WeatherAlert
+import com.alexdyakin.lexicon.data.WeatherAnswer
+import com.alexdyakin.lexicon.data.WeatherHour
+import com.alexdyakin.lexicon.data.WeatherPeriod
+import com.alexdyakin.lexicon.data.WeatherReport
 import com.alexdyakin.lexicon.lexi.timers.Timer
 import com.alexdyakin.lexicon.media.LastQueue
 import com.alexdyakin.lexicon.media.PlayerState
@@ -124,5 +130,52 @@ class WidgetModelsTest {
     @Test
     fun `an empty list is ready, not loading`() {
         assertEquals(NotificationsModel.Ready(0, emptyList(), null), notificationsModel(true, SavedNotifications(), false))
+    }
+
+    // ── Weather ──────────────────────────────────────────────────────────────────────
+
+    private val report = WeatherReport(
+        place = "Minneapolis, MN",
+        summary = "Snow likely starting around 8 AM tomorrow.",
+        current = CurrentWeather(description = "Cloudy", temperature = 39, feelsLike = 36),
+        hourly = (9..20).map { WeatherHour(timeLabel = "$it", temperature = 30 + it, precipitationChance = if (it > 10) 40 else 0) },
+        daily = listOf(
+            WeatherPeriod(name = "Today", daytime = true, temperature = 41, detailedForecast = "Cloudy, with a high near 41."),
+            WeatherPeriod(name = "Tonight", daytime = false, temperature = 24),
+            WeatherPeriod(name = "Wednesday", daytime = true, temperature = 30),
+        ),
+        alerts = listOf(WeatherAlert(event = "Winter Storm Warning", description = "A long description.")),
+    )
+
+    @Test
+    fun `only what the weather widget shows is kept on the phone`() {
+        val saved = SavedWeather.from(WeatherAnswer(enabled = true, weather = report), fetchedAtMillis = 5)
+
+        assertEquals(WEATHER_HOURS_SHOWN, saved.report!!.hourly.size)
+        assertEquals(listOf("Today", "Tonight"), saved.report!!.daily.map { it.name })
+        assertEquals(listOf(WeatherAlert(event = "Winter Storm Warning")), saved.report!!.alerts)
+    }
+
+    @Test
+    fun `the weather widget shows now, today and the next hours`() {
+        val saved = SavedWeather.from(WeatherAnswer(enabled = true, weather = report), fetchedAtMillis = 5)
+        val model = weatherWidgetModel(signedIn = true, saved = saved, lastFetchFailed = false) as WeatherWidgetModel.Ready
+
+        assertEquals("39°F", model.temperature)
+        assertEquals("Feels like 36°F", model.feelsLike)
+        assertEquals("High 41, Low 24", model.highAndLow)
+        assertEquals("Winter Storm Warning", model.alert)
+        assertEquals(WeatherHourLine("9", "39°F", null), model.hours.first())
+        assertEquals("40%", model.hours.last().precipitationChance)
+        assertNull(model.offlineSinceMillis)
+    }
+
+    @Test
+    fun `the weather widget says when it couldn't update, turned off or signed out`() {
+        val saved = SavedWeather.from(WeatherAnswer(enabled = true, weather = report), fetchedAtMillis = 5)
+        assertEquals(5L, (weatherWidgetModel(true, saved, lastFetchFailed = true) as WeatherWidgetModel.Ready).offlineSinceMillis)
+        assertEquals(WeatherWidgetModel.TurnedOff, weatherWidgetModel(true, SavedWeather(enabled = false), false))
+        assertEquals(WeatherWidgetModel.Loading, weatherWidgetModel(true, null, false))
+        assertEquals(WeatherWidgetModel.SignedOut, weatherWidgetModel(false, saved, false))
     }
 }

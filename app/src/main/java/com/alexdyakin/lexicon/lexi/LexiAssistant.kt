@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.alexdyakin.lexicon.lexi.timers.TimerHandler
@@ -69,9 +70,11 @@ data class LexiTurn(val heard: String, val reply: String, val failed: Boolean, v
  *    question, and is never opened twice, the rule that bit the Pi's USB microphone.
  *  - **It never listens to itself.** While thinking or speaking, audio is read and thrown
  *    away rather than scored, so Lexi's own answer cannot wake it. That is also why the
- *    capture source is `VOICE_RECOGNITION` rather than `VOICE_COMMUNICATION`: echo
- *    cancellation buys nothing when nothing listens during playback, and the call-tuned
- *    source adds gain and noise processing the wake-word model was not trained on.
+ *    capture source is `VOICE_RECOGNITION` rather than `VOICE_COMMUNICATION`: the
+ *    call-tuned source adds gain and noise processing the wake-word model was not trained
+ *    on. Music the phone itself plays is another matter: it reaches the microphone far
+ *    louder than a voice across the room, so an echo canceller takes it out where the
+ *    phone has one.
  *  - **Only text leaves the phone.** Audio stays in this process; the transcript goes to
  *    the brain.
  *  - **The wake word is forgotten after every turn**, so the end of a question cannot
@@ -286,6 +289,7 @@ class LexiAssistant @Inject constructor(
 
     private suspend fun readMicrophone(engines: Engines, turns: CoroutineScope) {
         val record = openMicrophone() ?: throw MicrophoneLost("The microphone is unavailable.")
+        val echoCanceller = cancelPhoneAudio(record)
         var question: Transcriber.Utterance? = null
         try {
             record.startRecording()
@@ -340,6 +344,7 @@ class LexiAssistant @Inject constructor(
             }
         } finally {
             question?.close()
+            echoCanceller?.release()
             runCatching { record.stop() }
             record.release()
         }
@@ -524,6 +529,21 @@ class LexiAssistant @Inject constructor(
             return null
         }
         return record
+    }
+
+    /**
+     * Removes what the phone is playing (music, an audiobook) from what the microphone hears, so "Hey Jarvis" from
+     * across the room isn't drowned out by the phone's own speaker. Null on a phone without an echo canceller, where
+     * the microphone works as before.
+     */
+    private fun cancelPhoneAudio(record: AudioRecord): AcousticEchoCanceler? {
+        val canceller = if (AcousticEchoCanceler.isAvailable()) {
+            runCatching { AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true } }.getOrNull()
+        } else {
+            null
+        }
+        Log.i(TAG, if (canceller?.enabled == true) "Echo canceller on" else "No echo canceller on this phone")
+        return canceller
     }
 
     private companion object {

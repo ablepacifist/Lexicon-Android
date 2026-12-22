@@ -3,6 +3,7 @@ package com.alexdyakin.lexicon.widget
 import android.content.Context
 import androidx.glance.appwidget.updateAll
 import com.alexdyakin.lexicon.data.NotificationRepository
+import com.alexdyakin.lexicon.data.WeatherRepository
 import com.alexdyakin.lexicon.lexi.LexiAssistant
 import com.alexdyakin.lexicon.lexi.LexiService
 import com.alexdyakin.lexicon.lexi.timers.TimerStore
@@ -16,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -23,7 +25,8 @@ import javax.inject.Singleton
 
 /**
  * Redraws the widgets when what they show changes. Widgets only change when told to, so everything that can change
- * one goes through here: timers, Lexi switching on or off, the player, the notification feed, pushes and signing out.
+ * one goes through here: timers, Lexi switching on or off, the player, the notification feed, the weather, pushes and
+ * signing out.
  */
 @Singleton
 class WidgetUpdater @Inject constructor(
@@ -33,6 +36,7 @@ class WidgetUpdater @Inject constructor(
     private val player: PlayerConnection,
     private val lastQueue: LastQueueStore,
     private val notifications: NotificationRepository,
+    private val weather: WeatherRepository,
     private val widgetData: WidgetData,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -59,13 +63,27 @@ class WidgetUpdater @Inject constructor(
                 NotificationsWidget().updateAll(context)
             }
         }
+        scope.launch {
+            // Whatever loaded the weather, the screen or the widget itself, the widget shows it
+            weather.latest.filterNotNull().collect { answer ->
+                widgetData.takeWeather(answer)
+                WeatherWidget().updateAll(context)
+            }
+        }
     }
 
-    /** A push arrived: the notification list changed, and for a now-playing push so did the stream. */
+    /** A push arrived: the notification list changed, for a now-playing push so did the stream, and for a weather alert the weather. */
     fun onPush(channel: PushChannel) {
         scope.launch {
             widgetData.refreshNotifications()
             NotificationsWidget().updateAll(context)
+        }
+        if (channel == PushChannel.WeatherAlerts) {
+            // The alert shows on the weather widget too
+            scope.launch {
+                widgetData.refreshWeather()
+                WeatherWidget().updateAll(context)
+            }
         }
         if (channel == PushChannel.NowPlaying) {
             scope.launch {
@@ -82,12 +100,14 @@ class WidgetUpdater @Inject constructor(
             LexiWidget().updateAll(context)
             NowPlayingWidget().updateAll(context)
             NotificationsWidget().updateAll(context)
+            WeatherWidget().updateAll(context)
         }
     }
 
-    /** On sign-out: the next person on the phone must not see this player's notifications or queue. */
+    /** On sign-out: the next person on the phone must not see this player's notifications, queue or weather. */
     fun forgetSignedOutPlayer() {
         widgetData.clear()
+        weather.forget()
         lastQueue.clear()
         redrawAll()
     }

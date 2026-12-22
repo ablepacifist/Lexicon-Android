@@ -486,6 +486,7 @@ fun ProfileScreen(onBack: () -> Unit, viewModel: ProfileViewModel = hiltViewMode
                         SwitchRow("Voice joins", prefs.enableVoiceJoin, { viewModel.updatePrefs(prefs.copy(enableVoiceJoin = it)) }, enabled = !state.savingPrefs)
                         SwitchRow("Mentions of me", prefs.enableMention, { viewModel.updatePrefs(prefs.copy(enableMention = it)) }, enabled = !state.savingPrefs)
                         SwitchRow("Now playing (music)", prefs.enableMusic, { viewModel.updatePrefs(prefs.copy(enableMusic = it)) }, enabled = !state.savingPrefs)
+                        SwitchRow("Weather alerts for my weather place", prefs.enableWeatherAlert, { viewModel.updatePrefs(prefs.copy(enableWeatherAlert = it)) }, enabled = !state.savingPrefs)
                         PhonePushRow(
                             pushState = phonePushState,
                             onTurnOn = { context.findActivity()?.let(viewModel::turnOnPhonePush) },

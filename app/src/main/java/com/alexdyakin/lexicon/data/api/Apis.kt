@@ -61,6 +61,10 @@ import com.alexdyakin.lexicon.data.PlaylistImportStart
 import com.alexdyakin.lexicon.data.PlayerProfile
 import com.alexdyakin.lexicon.data.PokemonPlayerStats
 import com.alexdyakin.lexicon.data.NotificationPrefs
+import com.alexdyakin.lexicon.data.SaveWeatherSettingsRequest
+import com.alexdyakin.lexicon.data.SpokenWeather
+import com.alexdyakin.lexicon.data.WeatherAnswer
+import com.alexdyakin.lexicon.data.WeatherSettings
 import com.alexdyakin.lexicon.data.RegisterRequest
 import com.alexdyakin.lexicon.data.RegisterResponse
 import com.alexdyakin.lexicon.data.SsoTokenResponse
@@ -343,6 +347,22 @@ interface NotificationApi {
     @GET("api/notifications/unread-count") suspend fun unreadCount(@Query("userId") userId: Int): UnreadNotificationCount
     @POST("api/notifications/read-all") suspend fun markAllRead(@Query("userId") userId: Int)
 
+}
+
+/** The weather at the player's weather place, from the National Weather Service through Lexicon. */
+interface WeatherApi {
+    @GET("api/weather") suspend fun weather(
+        @Query("latitude") latitude: Double? = null,
+        @Query("longitude") longitude: Double? = null,
+    ): WeatherAnswer
+    @GET("api/weather/spoken") suspend fun spoken(
+        @Query("question") question: String,
+        @Query("latitude") latitude: Double? = null,
+        @Query("longitude") longitude: Double? = null,
+    ): SpokenWeather
+    @GET("api/weather/settings") suspend fun settings(): WeatherSettings
+    @PUT("api/weather/settings") suspend fun saveSettings(@Body request: SaveWeatherSettingsRequest): WeatherSettings
+    @DELETE("api/weather/settings") suspend fun turnOff(): WeatherSettings
 }
 
 /** Registers this phone's UnifiedPush address, so Lexicon can send it notifications while the app is closed. */

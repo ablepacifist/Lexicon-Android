@@ -5,6 +5,8 @@ import androidx.core.content.edit
 import com.alexdyakin.lexicon.data.ApiResult
 import com.alexdyakin.lexicon.data.NotificationFeed
 import com.alexdyakin.lexicon.data.TokenStore
+import com.alexdyakin.lexicon.data.WeatherAnswer
+import com.alexdyakin.lexicon.data.WeatherRepository
 import com.alexdyakin.lexicon.data.api.LiveStreamApi
 import com.alexdyakin.lexicon.data.api.NotificationApi
 import com.alexdyakin.lexicon.data.safeApiCall
@@ -20,8 +22,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The widgets' data that comes from the server: the latest notifications and the music stream's song.
- * The notifications are also saved on the phone, so the widget still shows the last list while offline.
+ * The widgets' data that comes from the server: the latest notifications, the music stream's song and the weather.
+ * The notifications and the weather are also saved on the phone, so the widgets still show them while offline.
  */
 @Singleton
 class WidgetData @Inject constructor(
@@ -29,9 +31,11 @@ class WidgetData @Inject constructor(
     private val tokenStore: TokenStore,
     private val notificationApi: NotificationApi,
     private val liveStreamApi: LiveStreamApi,
+    private val weatherRepository: WeatherRepository,
     private val json: Json,
 ) {
     private val preferences = context.getSharedPreferences("widget_notifications", Context.MODE_PRIVATE)
+    private val weatherPreferences = context.getSharedPreferences("widget_weather", Context.MODE_PRIVATE)
 
     private val _signedIn = MutableStateFlow(tokenStore.isLoggedIn)
 
@@ -46,6 +50,16 @@ class WidgetData @Inject constructor(
 
     private val _streamTitle = MutableStateFlow<String?>(null)
     val streamTitle: StateFlow<String?> = _streamTitle.asStateFlow()
+
+    private val _weather = MutableStateFlow(loadSavedWeather())
+    val weather: StateFlow<SavedWeather?> = _weather.asStateFlow()
+
+    private val _weatherFetchFailed = MutableStateFlow(false)
+    val weatherFetchFailed: StateFlow<Boolean> = _weatherFetchFailed.asStateFlow()
+
+    /** Whether the saved weather is old enough to fetch again when the widget is drawn. */
+    val weatherIsStale: Boolean
+        get() = System.currentTimeMillis() - (_weather.value?.fetchedAtMillis ?: 0) > WEATHER_STALE_AFTER_MS
 
     /** Whether the saved list is old enough to fetch again when a widget is drawn. */
     val notificationsAreStale: Boolean
@@ -78,6 +92,21 @@ class WidgetData @Inject constructor(
         if (result is ApiResult.Success) _streamTitle.value = result.data.state.currentMedia?.displayTitle.orEmpty()
     }
 
+    suspend fun refreshWeather() {
+        if (!tokenStore.isLoggedIn) return
+        // A success also reaches takeWeather, through the repository's latest answer
+        val result = weatherRepository.weatherWithSavedSettings()
+        if (result is ApiResult.Success) takeWeather(result.data) else _weatherFetchFailed.value = true
+    }
+
+    /** Keeps the weather the app or the widget just fetched. */
+    fun takeWeather(answer: WeatherAnswer) {
+        val saved = SavedWeather.from(answer, System.currentTimeMillis())
+        _weather.value = saved
+        _weatherFetchFailed.value = false
+        weatherPreferences.edit { putString(KEY_SAVED, json.encodeToString(saved)) }
+    }
+
     fun checkSignedIn() {
         _signedIn.value = tokenStore.isLoggedIn
     }
@@ -87,7 +116,10 @@ class WidgetData @Inject constructor(
         _notifications.value = null
         _lastFetchFailed.value = false
         _streamTitle.value = null
+        _weather.value = null
+        _weatherFetchFailed.value = false
         preferences.edit { remove(KEY_SAVED) }
+        weatherPreferences.edit { remove(KEY_SAVED) }
     }
 
     private fun keep(saved: SavedNotifications) {
@@ -100,9 +132,15 @@ class WidgetData @Inject constructor(
         runCatching { json.decodeFromString<SavedNotifications>(it) }.getOrNull()
     }
 
+    private fun loadSavedWeather(): SavedWeather? = weatherPreferences.getString(KEY_SAVED, null)?.let {
+        runCatching { json.decodeFromString<SavedWeather>(it) }.getOrNull()
+    }
+
     private companion object {
         const val KEY_SAVED = "saved"
         const val STALE_AFTER_MS = 60_000L
+        /** Lexicon keeps a forecast for 15 minutes, so a newer fetch would get the same one. */
+        const val WEATHER_STALE_AFTER_MS = 15 * 60_000L
         const val MUSIC_CHANNEL = "music"
     }
 }

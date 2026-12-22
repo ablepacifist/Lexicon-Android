@@ -28,11 +28,22 @@ private val WEATHER_QUESTION_WORDS = (
  * A weather question with any word outside the list may name a place ("the Chicago weather"), so it is left alone. That
  * way the user's own place is never put in a question that is about another one.
  */
-internal fun needsPlace(question: String): Boolean {
-    if (NEAR_ME.containsMatchIn(question)) return true
+internal fun needsPlace(question: String): Boolean = NEAR_ME.containsMatchIn(question) || isLocalWeatherQuestion(question)
+
+/**
+ * A weather question that names no place, so it is about the player's own weather place: "will it snow tomorrow". The
+ * same matching as Lexi's on the Pi.
+ */
+internal fun isLocalWeatherQuestion(question: String): Boolean {
     if (!ABOUT_WEATHER.containsMatchIn(question)) return false
     val words = question.lowercase().replace('’', '\'').split(Regex("[^a-z0-9']+")).filter { it.isNotEmpty() }
     return words.all { word -> word in WEATHER_QUESTION_WORDS || word.first().isDigit() }
+}
+
+/** Lexi's answers to weather questions, from Lexicon. */
+interface SpokenWeatherSource {
+    /** What to say, or null when the brain should answer instead: Lexicon can't be reached, or weather is off. */
+    suspend fun spokenWeather(question: String): String?
 }
 
 /**

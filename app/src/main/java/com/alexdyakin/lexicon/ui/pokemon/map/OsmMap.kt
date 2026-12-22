@@ -78,6 +78,9 @@ class OsmMapHandle internal constructor(internal val view: MapView) {
     fun centreOn(lat: Double, lng: Double) {
         view.controller.setCenter(GeoPoint(lat, lng))
     }
+
+    /** The coordinate at the middle of the map, for choosing a place with a pin fixed in the middle. */
+    fun centre(): Pair<Double, Double> = view.mapCenter.let { it.latitude to it.longitude }
 }
 
 /**

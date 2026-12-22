@@ -121,6 +121,7 @@ fun HomeScreen(
             Destination("voice", "Voice", "Communication hub. basically Discord clone", R.drawable.ic_microphone),
             Destination("events", "Events", "Plans and public polls", R.drawable.logo_runed),
             Destination("lexi", "Lexi", "Voice assistant. Say “Hey Jarvis”", R.drawable.ic_lexi),
+            Destination("weather", "Weather", "Now, hourly and seven days", R.drawable.ic_weather),
         )
     }
 

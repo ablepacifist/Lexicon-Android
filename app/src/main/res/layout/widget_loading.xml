@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a widget shows for the moment before it is first drawn (after a restart or an update): nothing, so the
+     wallpaper shows through, like the widgets themselves. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent" />

@@ -25,7 +25,6 @@ import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.Text
 import com.alexdyakin.lexicon.R
 import com.alexdyakin.lexicon.Routes
 import kotlinx.coroutines.withTimeoutOrNull
@@ -98,8 +97,8 @@ private fun NowPlayingRow(heading: String, detail: String, open: Action, buttons
         )
         Spacer(GlanceModifier.width(10.dp))
         Column(modifier = GlanceModifier.defaultWeight().clickable(open)) {
-            Text(heading, style = TitleStyle, maxLines = 1)
-            if (detail.isNotBlank()) Text(detail, style = CaptionStyle, maxLines = 1)
+            WidgetText(heading, style = TitleStyle, maxLines = 1)
+            if (detail.isNotBlank()) WidgetText(detail, style = CaptionStyle, maxLines = 1)
         }
         buttons()
     }

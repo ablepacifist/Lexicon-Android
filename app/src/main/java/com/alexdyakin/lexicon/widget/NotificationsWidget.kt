@@ -18,7 +18,6 @@ import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
-import androidx.glance.text.Text
 import com.alexdyakin.lexicon.Routes
 import com.alexdyakin.lexicon.data.relativeTimeText
 import kotlinx.coroutines.withTimeoutOrNull
@@ -39,7 +38,7 @@ class NotificationsWidget : GlanceAppWidget() {
                     NotificationsModel.SignedOut -> SignedOutMessage(context)
                     NotificationsModel.Loading -> {
                         Header(context, unreadCount = 0)
-                        Text("Loading...", style = CaptionStyle)
+                        WidgetText("Loading...", style = CaptionStyle)
                     }
                     is NotificationsModel.Ready -> NotificationsContent(context, model)
                 }
@@ -62,8 +61,8 @@ private fun Header(context: Context, unreadCount: Int) {
         modifier = GlanceModifier.fillMaxWidth().clickable(openScreen(context, Routes.NOTIFICATIONS)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Notifications", style = TitleStyle, modifier = GlanceModifier.defaultWeight())
-        if (unreadCount > 0) Text("$unreadCount unread", style = CaptionStyle.copy(color = WidgetColors.accent))
+        WidgetText("Notifications", style = TitleStyle, modifier = GlanceModifier.defaultWeight())
+        if (unreadCount > 0) WidgetText("$unreadCount unread", style = CaptionStyle.copy(color = WidgetColors.accent))
     }
 }
 
@@ -72,21 +71,21 @@ private fun NotificationsContent(context: Context, model: NotificationsModel.Rea
     Header(context, model.unreadCount)
     if (model.lines.isEmpty()) {
         Spacer(GlanceModifier.height(8.dp))
-        Text("No notifications yet", style = CaptionStyle)
+        WidgetText("No notifications yet", style = CaptionStyle)
     }
     model.lines.forEach { line ->
         Spacer(GlanceModifier.height(6.dp))
         Column(modifier = GlanceModifier.fillMaxWidth().clickable(openScreen(context, line.route))) {
             Row(modifier = GlanceModifier.fillMaxWidth()) {
-                Text(line.title, style = BodyStyle, maxLines = 1, modifier = GlanceModifier.defaultWeight())
-                relativeTimeText(line.createdAt)?.let { Text(it, style = CaptionStyle, maxLines = 1) }
+                WidgetText(line.title, style = BodyStyle, maxLines = 1, modifier = GlanceModifier.defaultWeight())
+                relativeTimeText(line.createdAt)?.let { WidgetText(it, style = CaptionStyle, maxLines = 1) }
             }
-            if (line.body.isNotBlank()) Text(line.body, style = CaptionStyle, maxLines = 1)
+            if (line.body.isNotBlank()) WidgetText(line.body, style = CaptionStyle, maxLines = 1)
         }
     }
     model.offlineSinceMillis?.let { fetchedAt ->
         Spacer(GlanceModifier.height(6.dp))
         val age = DateUtils.getRelativeTimeSpanString(fetchedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
-        Text("Can't reach Lexicon. Updated $age.", style = CaptionStyle)
+        WidgetText("Can't reach Lexicon. Updated $age.", style = CaptionStyle)
     }
 }

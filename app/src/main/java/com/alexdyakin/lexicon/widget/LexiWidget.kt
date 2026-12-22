@@ -30,7 +30,6 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.Text
 import com.alexdyakin.lexicon.R
 import com.alexdyakin.lexicon.Routes
 import com.alexdyakin.lexicon.lexi.LexiService
@@ -71,8 +70,8 @@ private fun LexiContent(context: Context, model: LexiWidgetModel.Ready) {
         )
         Spacer(GlanceModifier.width(8.dp))
         Column(modifier = GlanceModifier.defaultWeight().clickable(openLexi)) {
-            Text("Lexi", style = TitleStyle)
-            Text(if (model.lexiOn) "Listening" else "Off", style = CaptionStyle)
+            WidgetText("Lexi", style = TitleStyle)
+            WidgetText(if (model.lexiOn) "Listening" else "Off", style = CaptionStyle)
         }
         // A microphone service can't be started from the background, so with Lexi off this opens its screen instead.
         IconButton(
@@ -83,7 +82,7 @@ private fun LexiContent(context: Context, model: LexiWidgetModel.Ready) {
     }
     if (model.timers.isEmpty()) {
         Spacer(GlanceModifier.height(8.dp))
-        Text("No timers running", style = CaptionStyle, modifier = GlanceModifier.clickable(openLexi))
+        WidgetText("No timers running", style = CaptionStyle, modifier = GlanceModifier.clickable(openLexi))
         return
     }
     model.timers.forEach { timer ->
@@ -91,7 +90,7 @@ private fun LexiContent(context: Context, model: LexiWidgetModel.Ready) {
         TimerRow(context, timer)
     }
     if (model.moreTimers > 0) {
-        Text("and ${model.moreTimers} more", style = CaptionStyle, modifier = GlanceModifier.padding(top = 4.dp))
+        WidgetText("and ${model.moreTimers} more", style = CaptionStyle, modifier = GlanceModifier.padding(top = 4.dp))
     }
 }
 
@@ -100,8 +99,8 @@ private fun TimerRow(context: Context, timer: Timer) {
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         // A Chronometer counts down by itself, so the widget isn't redrawn every second. Its width is fixed:
         // left to size itself, it takes the whole row and pushes the name and the X out.
-        AndroidRemoteViews(countdown(context, timer), modifier = GlanceModifier.width(COUNTDOWN_WIDTH))
-        Text(timer.label, style = BodyStyle, maxLines = 1, modifier = GlanceModifier.defaultWeight())
+        AndroidRemoteViews(countdown(context, timer, CountdownLayout), modifier = GlanceModifier.width(COUNTDOWN_WIDTH))
+        WidgetText(timer.label, style = BodyStyle, maxLines = 1, modifier = GlanceModifier.defaultWeight())
         IconButton(
             icon = R.drawable.ic_widget_close,
             description = "Stop ${timer.label}",
@@ -114,8 +113,8 @@ private fun TimerRow(context: Context, timer: Timer) {
 /** Room for "1:00:00", the longest a countdown shows for timers under ten hours. */
 private val COUNTDOWN_WIDTH = 76.dp
 
-private fun countdown(context: Context, timer: Timer): RemoteViews =
-    RemoteViews(context.packageName, R.layout.widget_timer_countdown).apply {
+private fun countdown(context: Context, timer: Timer, layout: Int): RemoteViews =
+    RemoteViews(context.packageName, layout).apply {
         val base = SystemClock.elapsedRealtime() + (timer.endsAtMillis - System.currentTimeMillis())
         setChronometer(R.id.timer_countdown, base, null, true)
         setChronometerCountDown(R.id.timer_countdown, true)

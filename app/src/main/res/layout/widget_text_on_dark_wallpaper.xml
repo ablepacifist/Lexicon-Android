@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A widget text: light text on a dark wallpaper, with a dark halo so it reads over any part of the wallpaper. Colour, size and words are set by WidgetText. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_text"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:includeFontPadding="false"
+    android:shadowColor="#F2000000"
+    android:shadowDx="0"
+    android:shadowDy="0"
+    android:shadowRadius="5" />

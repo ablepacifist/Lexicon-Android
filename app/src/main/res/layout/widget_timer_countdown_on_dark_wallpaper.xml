@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A timer's countdown on the Lexi widget: light text on a dark wallpaper, with a dark halo. A Chronometer ticks by itself, so the widget isn't redrawn every second. -->
+<Chronometer xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/timer_countdown"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:textColor="#FF8B8BF5"
+    android:textSize="16sp"
+    android:fontFeatureSettings="tnum"
+    android:shadowColor="#F2000000"
+    android:shadowDx="0"
+    android:shadowDy="0"
+    android:shadowRadius="5" />

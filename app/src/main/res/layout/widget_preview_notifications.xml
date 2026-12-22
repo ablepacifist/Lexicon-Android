@@ -3,7 +3,6 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_preview_background"
     android:orientation="vertical"
     android:padding="12dp">
 
@@ -12,6 +11,8 @@
         android:layout_height="wrap_content"
         android:text="Notifications"
         android:textColor="#FFE0E0E8"
+        android:shadowColor="#F2000000"
+        android:shadowRadius="5"
         android:textSize="15sp"
         android:textStyle="bold" />
 
@@ -21,6 +22,8 @@
         android:layout_marginTop="6dp"
         android:text="New message in voice chat"
         android:textColor="#FFE0E0E8"
+        android:shadowColor="#F2000000"
+        android:shadowRadius="5"
         android:textSize="13sp" />
 
     <TextView
@@ -28,5 +31,7 @@
         android:layout_height="wrap_content"
         android:text="2 unread"
         android:textColor="#FF8B8BF5"
+        android:shadowColor="#F2000000"
+        android:shadowRadius="5"
         android:textSize="12sp" />
 </LinearLayout>

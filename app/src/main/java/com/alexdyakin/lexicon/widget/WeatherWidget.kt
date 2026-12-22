@@ -23,7 +23,6 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
 import com.alexdyakin.lexicon.Routes
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -46,8 +45,8 @@ class WeatherWidget : GlanceAppWidget() {
                     when (val model = weatherWidgetModel(signedIn, saved, failed)) {
                         WeatherWidgetModel.SignedOut -> SignedOutMessage(context)
                         WeatherWidgetModel.Loading -> {
-                            Text("Weather", style = TitleStyle)
-                            Text("Loading...", style = CaptionStyle)
+                            WidgetText("Weather", style = TitleStyle)
+                            WidgetText("Loading...", style = CaptionStyle)
                         }
                         WeatherWidgetModel.TurnedOff -> Message("Weather is off. Tap to choose a weather place.")
                         is WeatherWidgetModel.Ready -> WeatherContent(model)
@@ -70,38 +69,38 @@ class WeatherWidgetReceiver : GlanceAppWidgetReceiver() {
 @Composable
 private fun Message(text: String) {
     Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text, style = BodyStyle)
+        WidgetText(text, style = BodyStyle)
     }
 }
 
 @Composable
 private fun WeatherContent(model: WeatherWidgetModel.Ready) {
-    Text(model.place, style = TitleStyle, maxLines = 1)
+    WidgetText(model.place, style = TitleStyle, maxLines = 1)
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(model.temperature, style = TitleStyle.copy(fontSize = 30.sp, fontWeight = FontWeight.Normal))
+        WidgetText(model.temperature, style = TitleStyle.copy(fontSize = 30.sp, fontWeight = FontWeight.Normal))
         Spacer(GlanceModifier.width(10.dp))
         Column(modifier = GlanceModifier.defaultWeight()) {
-            model.description?.let { Text(it, style = BodyStyle, maxLines = 1) }
+            model.description?.let { WidgetText(it, style = BodyStyle, maxLines = 1) }
             val details = listOfNotNull(model.feelsLike, model.highAndLow).joinToString(". ")
-            if (details.isNotEmpty()) Text(details, style = CaptionStyle, maxLines = 1)
+            if (details.isNotEmpty()) WidgetText(details, style = CaptionStyle, maxLines = 1)
         }
     }
-    model.alert?.let { Text(it, style = BodyStyle.copy(color = WidgetColors.accent, fontWeight = FontWeight.Bold), maxLines = 1) }
-    model.summary?.let { Text(it, style = CaptionStyle, maxLines = 2) }
+    model.alert?.let { WidgetText(it, style = BodyStyle.copy(color = WidgetColors.accent, fontWeight = FontWeight.Bold), maxLines = 1) }
+    model.summary?.let { WidgetText(it, style = CaptionStyle, maxLines = 2) }
     if (model.hours.isNotEmpty()) {
         Spacer(GlanceModifier.height(6.dp))
         Row(modifier = GlanceModifier.fillMaxWidth()) {
             model.hours.forEach { hour ->
                 Column(modifier = GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(hour.time, style = CaptionStyle, maxLines = 1)
-                    Text(hour.temperature, style = BodyStyle, maxLines = 1)
-                    Text(hour.precipitationChance ?: " ", style = CaptionStyle.copy(color = WidgetColors.accent), maxLines = 1)
+                    WidgetText(hour.time, style = CaptionStyle, maxLines = 1)
+                    WidgetText(hour.temperature, style = BodyStyle, maxLines = 1)
+                    WidgetText(hour.precipitationChance ?: " ", style = CaptionStyle.copy(color = WidgetColors.accent), maxLines = 1)
                 }
             }
         }
     }
     model.offlineSinceMillis?.let { fetchedAt ->
         val age = DateUtils.getRelativeTimeSpanString(fetchedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
-        Text("Can't update the weather. Updated $age.", style = CaptionStyle, maxLines = 1)
+        WidgetText("Can't update the weather. Updated $age.", style = CaptionStyle, maxLines = 1)
     }
 }

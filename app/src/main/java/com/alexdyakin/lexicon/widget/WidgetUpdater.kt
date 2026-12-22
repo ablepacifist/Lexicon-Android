@@ -1,6 +1,10 @@
 package com.alexdyakin.lexicon.widget
 
+import android.app.WallpaperManager
 import android.content.Context
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.glance.appwidget.updateAll
 import com.alexdyakin.lexicon.data.NotificationRepository
 import com.alexdyakin.lexicon.data.WeatherRepository
@@ -25,8 +29,8 @@ import javax.inject.Singleton
 
 /**
  * Redraws the widgets when what they show changes. Widgets only change when told to, so everything that can change
- * one goes through here: timers, Lexi switching on or off, the player, the notification feed, the weather, pushes and
- * signing out.
+ * one goes through here: timers, Lexi switching on or off, the player, the notification feed, the weather, pushes,
+ * signing out and a new wallpaper.
  */
 @Singleton
 class WidgetUpdater @Inject constructor(
@@ -70,6 +74,14 @@ class WidgetUpdater @Inject constructor(
                 WeatherWidget().updateAll(context)
             }
         }
+        // A new wallpaper can need dark text instead of light, or the other way round. Heard only while the app's
+        // process runs; otherwise the widgets catch up at their next redraw.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            WallpaperManager.getInstance(context).addOnColorsChangedListener(
+                { _, which -> if (which and WallpaperManager.FLAG_SYSTEM != 0) redrawAll() },
+                Handler(Looper.getMainLooper()),
+            )
+        }
     }
 
     /** A push arrived: the notification list changed, for a now-playing push so did the stream, and for a weather alert the weather. */
@@ -93,7 +105,7 @@ class WidgetUpdater @Inject constructor(
         }
     }
 
-    /** After signing in or out, when every widget's content changes at once. */
+    /** After signing in or out, or a new wallpaper, when every widget changes at once. */
     fun redrawAll() {
         widgetData.checkSignedIn()
         scope.launch {

@@ -2,7 +2,7 @@
 <!-- The Notifications widget. Refreshed by every push, and every 30 minutes, the shortest Android allows. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_notifications_description"
-    android:initialLayout="@layout/glance_default_loading_layout"
+    android:initialLayout="@layout/widget_loading"
     android:previewLayout="@layout/widget_preview_notifications"
     android:minWidth="180dp"
     android:minHeight="110dp"

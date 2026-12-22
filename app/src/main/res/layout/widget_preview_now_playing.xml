@@ -3,7 +3,6 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_preview_background"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:padding="12dp">
@@ -26,6 +25,8 @@
             android:layout_height="wrap_content"
             android:text="Now playing"
             android:textColor="#FFE0E0E8"
+            android:shadowColor="#F2000000"
+            android:shadowRadius="5"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -33,7 +34,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Or resume your last playlist"
-            android:textColor="#FFA0A0B0"
+            android:textColor="#FFE2E2EA"
+            android:shadowColor="#F2000000"
+            android:shadowRadius="5"
             android:textSize="12sp" />
     </LinearLayout>
 

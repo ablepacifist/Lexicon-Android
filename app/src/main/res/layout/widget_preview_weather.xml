@@ -3,7 +3,6 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_preview_background"
     android:orientation="vertical"
     android:padding="12dp">
 
@@ -12,6 +11,8 @@
         android:layout_height="wrap_content"
         android:text="Minneapolis, MN"
         android:textColor="#FFE0E0E8"
+        android:shadowColor="#F2000000"
+        android:shadowRadius="5"
         android:textSize="15sp"
         android:textStyle="bold" />
 
@@ -21,6 +22,8 @@
         android:layout_marginTop="4dp"
         android:text="39°F  Cloudy"
         android:textColor="#FFE0E0E8"
+        android:shadowColor="#F2000000"
+        android:shadowRadius="5"
         android:textSize="24sp" />
 
     <TextView
@@ -28,5 +31,7 @@
         android:layout_height="wrap_content"
         android:text="Snow likely starting around 8 AM tomorrow."
         android:textColor="#FF8B8BF5"
+        android:shadowColor="#F2000000"
+        android:shadowRadius="5"
         android:textSize="12sp" />
 </LinearLayout>

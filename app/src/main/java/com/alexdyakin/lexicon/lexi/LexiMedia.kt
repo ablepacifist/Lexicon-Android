@@ -10,8 +10,12 @@ import java.io.IOException
 interface VoicePlayback {
     val isPlaying: Boolean
 
-    /** Replaces the queue and starts playing. */
-    suspend fun play(tracks: List<MediaFile>, shuffle: Boolean = false, startPositionMs: Long = 0L)
+    /**
+     * Replaces the queue and starts playing.
+     *
+     * @param remember false for live stream songs, which the Now playing widget must not offer to resume.
+     */
+    suspend fun play(tracks: List<MediaFile>, shuffle: Boolean = false, startPositionMs: Long = 0L, remember: Boolean = true)
     suspend fun next()
     suspend fun stop()
 }
@@ -130,10 +134,10 @@ class LexiMedia(
         // whenever nobody is listening, and seeking past the end of a track plays silence.
         // Being a few seconds behind the room is the lesser evil, and the same call the Pi
         // made after hitting exactly that.
-        playback.play(listOf(media))
+        playback.play(listOf(media), remember = false)
         liveStreamJoined = true
         // Keep up when someone else skips, rather than playing one track and falling behind.
-        liveStream.start { track -> playback.play(listOf(track)) }
+        liveStream.start { track -> playback.play(listOf(track), remember = false) }
         return "live stream"
     }
 

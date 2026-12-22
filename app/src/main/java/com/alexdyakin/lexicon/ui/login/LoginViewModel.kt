@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.alexdyakin.lexicon.data.LoginRequest
 import com.alexdyakin.lexicon.data.TokenStore
 import com.alexdyakin.lexicon.data.api.AuthApi
+import com.alexdyakin.lexicon.widget.WidgetUpdater
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +29,7 @@ data class LoginUiState(
 class LoginViewModel @Inject constructor(
     private val authApi: AuthApi,
     private val tokenStore: TokenStore,
+    private val widgets: WidgetUpdater,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(LoginUiState())
@@ -78,6 +80,7 @@ class LoginViewModel @Inject constructor(
                     userId = response.id
                     username = response.username
                 }
+                widgets.redrawAll()
 
                 _state.value = _state.value.copy(loading = false, password = "")
                 onSuccess()

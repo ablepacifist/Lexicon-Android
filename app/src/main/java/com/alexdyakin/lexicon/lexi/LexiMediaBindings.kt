@@ -89,13 +89,13 @@ class LexiVoicePlayback @Inject constructor(
     // Media3's controller may only be touched from the thread it was built on, and silently
     // drops calls from any other — no crash, no log, nothing plays. A voice turn runs on a
     // background thread, so every call hops to the main thread first.
-    override suspend fun play(tracks: List<MediaFile>, shuffle: Boolean, startPositionMs: Long) =
+    override suspend fun play(tracks: List<MediaFile>, shuffle: Boolean, startPositionMs: Long, remember: Boolean) =
         withContext(Dispatchers.Main) {
             player.setShuffle(shuffle)
             // Shuffle should also change which track comes first; ExoPlayer would otherwise
             // always begin with the one at the start index and shuffle only what follows.
             val start = if (shuffle && tracks.isNotEmpty()) tracks.indices.random() else 0
-            player.play(tracks, start, startPositionMs)
+            player.play(tracks, start, startPositionMs, remember = remember)
         }
 
     override suspend fun next() = withContext(Dispatchers.Main) { player.next() }

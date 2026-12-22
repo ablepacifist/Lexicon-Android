@@ -320,7 +320,8 @@ class LiveStreamViewModel @Inject constructor(
         hasSynced = false
 
         val startAt = liveStreamStartPosition(stream)
-        player.play(listOf(media), 0, startAt)
+        // Not remembered: by the time the Now playing widget could offer it again, the stream has moved on.
+        player.play(listOf(media), 0, startAt, remember = false)
         hasSynced = true
     }
 

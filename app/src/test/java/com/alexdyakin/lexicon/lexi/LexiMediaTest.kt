@@ -24,14 +24,16 @@ class LexiMediaTest {
         var queue: List<MediaFile> = emptyList()
         var shuffled = false
         var startedAtMs = 0L
+        var remembered = false
         var skips = 0
         var stops = 0
         override var isPlaying = false
 
-        override suspend fun play(tracks: List<MediaFile>, shuffle: Boolean, startPositionMs: Long) {
+        override suspend fun play(tracks: List<MediaFile>, shuffle: Boolean, startPositionMs: Long, remember: Boolean) {
             queue = tracks
             shuffled = shuffle
             startedAtMs = startPositionMs
+            remembered = remember
             isPlaying = true
         }
 
@@ -107,6 +109,7 @@ class LexiMediaTest {
         assertEquals(listOf(4), session.playback.queue.map { it.id })
         assertEquals(listOf("Playing Dragon Rider."), session.said)
         assertFalse(session.playback.shuffled)
+        assertTrue("offered for resuming on the Now playing widget", session.playback.remembered)
     }
 
     @Test
@@ -237,11 +240,14 @@ class LexiMediaTest {
         assertEquals(listOf(11), session.playback.queue.map { it.id })
         // Never seeks: a stale server position would play silence past the end of the track.
         assertEquals(0L, session.playback.startedAtMs)
+        assertFalse("stream songs are not offered for resuming", session.playback.remembered)
         assertTrue("should be following the room", session.follower.following)
 
         // When the room moves on, so does the phone.
         session.follower.roomMovedTo(track(12, "Next Communal Track"))
         assertEquals(listOf(12), session.playback.queue.map { it.id })
+        // The stream has moved on by the time the Now playing widget could offer it again.
+        assertFalse(session.playback.remembered)
     }
 
     @Test

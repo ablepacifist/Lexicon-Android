@@ -1,5 +1,6 @@
 package com.alexdyakin.lexicon.data
 
+import android.text.format.DateUtils
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
@@ -78,4 +79,10 @@ object FlexibleEpochMillisSerializer : KSerializer<Long> {
     }
 
     override fun serialize(encoder: Encoder, value: Long) = encoder.encodeLong(value)
+}
+
+/** "5 min. ago", "Yesterday"; the raw `2026-11-24T19:03:11.204` was shown before. Null for an unreadable time. */
+fun relativeTimeText(raw: String): String? {
+    val millis = parseTimestampMillis(raw).takeIf { it > 0 } ?: return null
+    return DateUtils.getRelativeTimeSpanString(millis, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
 }

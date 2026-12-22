@@ -287,7 +287,7 @@ class DedicatedMediaPlayerViewModel @Inject constructor(
         }
         player.setShuffle(false)
         val resumeMs = if (_state.value.mode == DedicatedMediaMode.AUDIOBOOK) loadResumeMs(queue.first().id) else 0L
-        player.play(queue, 0, resumeMs)
+        player.play(queue, 0, resumeMs, queueName = fresh.name)
         _state.value = _state.value.copy(selectedPlaylist = fresh)
     }
 
@@ -301,7 +301,7 @@ class DedicatedMediaPlayerViewModel @Inject constructor(
         val startIndex = Random.nextInt(queue.size)
         player.setShuffle(true)
         val resumeMs = if (_state.value.mode == DedicatedMediaMode.AUDIOBOOK) loadResumeMs(queue[startIndex].id) else 0L
-        player.play(queue, startIndex, resumeMs)
+        player.play(queue, startIndex, resumeMs, queueName = fresh.name)
         _state.value = _state.value.copy(selectedPlaylist = fresh)
     }
 
@@ -314,7 +314,7 @@ class DedicatedMediaPlayerViewModel @Inject constructor(
         val index = queue.indexOfFirst { it.id == media.id }
         if (index < 0) return@launch
         val resumeMs = if (_state.value.mode == DedicatedMediaMode.AUDIOBOOK) loadResumeMs(media.id) else 0L
-        player.play(queue, index, resumeMs)
+        player.play(queue, index, resumeMs, queueName = playlist.name)
     }
 
     fun visibleLibrary(): List<MediaFile> {

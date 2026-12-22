@@ -9,6 +9,7 @@ import com.alexdyakin.lexicon.media.PlayerConnection
 import com.alexdyakin.lexicon.push.PhonePush
 import com.alexdyakin.lexicon.voice.VoiceService
 import com.alexdyakin.lexicon.voice.VoiceSession
+import com.alexdyakin.lexicon.widget.WidgetUpdater
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -36,6 +37,7 @@ class SessionEnder @Inject constructor(
     private val notifications: NotificationRepository,
     private val player: PlayerConnection,
     private val phonePush: PhonePush,
+    private val widgets: WidgetUpdater,
     private val cookies: CookieManager,
     @BaseOkHttp private val http: OkHttpClient,
     @ApplicationContext private val context: Context,
@@ -61,6 +63,8 @@ class SessionEnder @Inject constructor(
             runCatching { http.cache?.evictAll() }.onFailure { Log.w("Lexicon", "HTTP cache not cleared", it) }
         }
         tokenStore.clear()
+        // After the token is gone, so the widgets redraw as signed out, without this player's notifications or queue.
+        widgets.forgetSignedOutPlayer()
     }
 
     private companion object {

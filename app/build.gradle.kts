@@ -220,6 +220,8 @@ dependencies {
 
     implementation(libs.osmdroid.android)
 
+    implementation(libs.androidx.glance.appwidget)
+
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.security.crypto)
 

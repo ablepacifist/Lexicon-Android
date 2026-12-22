@@ -1,8 +1,7 @@
 package com.alexdyakin.lexicon.ui.notifications
 
 import com.alexdyakin.lexicon.ui.components.ErrorBox
-import com.alexdyakin.lexicon.data.parseTimestampMillis
-import android.text.format.DateUtils
+import com.alexdyakin.lexicon.data.relativeTimeText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -166,7 +165,7 @@ fun NotificationsScreen(onBack: () -> Unit, viewModel: NotificationsViewModel = 
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(notification.title.ifBlank { notification.type }, style = MaterialTheme.typography.titleMedium)
                             Text(notification.body)
-                            val attribution = listOf(notification.fromUsername.takeIf { it.isNotBlank() }, relativeTime(notification.createdAt)).filterNotNull().joinToString(" · ")
+                            val attribution = listOf(notification.fromUsername.takeIf { it.isNotBlank() }, relativeTimeText(notification.createdAt)).filterNotNull().joinToString(" · ")
                             if (attribution.isNotBlank()) Text(attribution, style = MaterialTheme.typography.labelSmall)
                         }
                     }
@@ -174,10 +173,4 @@ fun NotificationsScreen(onBack: () -> Unit, viewModel: NotificationsViewModel = 
             }
         }
     }
-}
-
-/** "5 min. ago", "Yesterday"; the raw `2026-11-24T19:03:11.204` was shown before. */
-private fun relativeTime(raw: String): String? {
-    val millis = parseTimestampMillis(raw).takeIf { it > 0 } ?: return null
-    return DateUtils.getRelativeTimeSpanString(millis, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
 }

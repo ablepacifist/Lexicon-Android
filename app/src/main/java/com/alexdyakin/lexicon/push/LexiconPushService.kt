@@ -1,6 +1,7 @@
 package com.alexdyakin.lexicon.push
 
 import android.util.Log
+import com.alexdyakin.lexicon.widget.WidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import org.unifiedpush.android.connector.FailedReason
 import org.unifiedpush.android.connector.PushService
@@ -13,6 +14,7 @@ import javax.inject.Inject
 class LexiconPushService : PushService() {
 
     @Inject lateinit var phonePush: PhonePush
+    @Inject lateinit var widgets: WidgetUpdater
 
     override fun onNewEndpoint(endpoint: PushEndpoint, instance: String) = phonePush.onNewEndpoint(endpoint)
 
@@ -24,6 +26,7 @@ class LexiconPushService : PushService() {
         }
         val payload = PushPayload.parse(message.content) ?: return
         PushNotifications.show(this, payload)
+        widgets.onPush(payload.channel)
     }
 
     override fun onRegistrationFailed(reason: FailedReason, instance: String) = phonePush.onRegistrationFailed(reason)

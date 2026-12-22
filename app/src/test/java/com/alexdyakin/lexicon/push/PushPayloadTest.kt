@@ -11,6 +11,16 @@ class PushPayloadTest {
     private fun parse(json: String) = PushPayload.parse(json.toByteArray())
 
     @Test
+    fun everyKindOpensItsScreenForPushesAndWidgetsAlike() {
+        assertEquals(Routes.VOICE, PushChannel.forType("message").route)
+        assertEquals(Routes.VOICE, PushChannel.forType("mention").route)
+        assertEquals(Routes.VOICE, PushChannel.forType("voice_join").route)
+        assertEquals(Routes.MUSIC_STREAM, PushChannel.forType("music").route)
+        assertEquals(Routes.NOTIFICATIONS, PushChannel.forType("event_created").route)
+        assertEquals(Routes.NOTIFICATIONS, PushChannel.forType(null).route)
+    }
+
+    @Test
     fun aMessageOpensVoiceChatUnderTheTextMessagesChannel() {
         val payload = parse("""{"title":"Sam","body":"Line one\nline two","url":"/voice","data":{"type":"message"}}""")!!
         assertEquals("Sam", payload.title)

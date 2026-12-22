@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Lexicon</string>
+
+    <!-- Home-screen widgets: their names and descriptions in the widget picker. -->
+    <string name="widget_lexi_label">Lexi</string>
+    <string name="widget_lexi_description">Ask Lexi without the wake word, and see your timers count down.</string>
+    <string name="widget_now_playing_label">Now playing</string>
+    <string name="widget_now_playing_description">Control the music, or resume your last playlist.</string>
+    <string name="widget_notifications_label">Notifications</string>
+    <string name="widget_notifications_description">Your unread count and latest notifications.</string>
 </resources>

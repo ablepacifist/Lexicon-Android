@@ -204,7 +204,7 @@ class PlaylistViewModel @Inject constructor(
                 else -> 0L
             }
         } else 0L
-        player.play(queue, index, resumeMs)
+        player.play(queue, index, resumeMs, queueName = detail.name)
     }
 
     private fun mutateDetail(call: suspend (Int) -> Unit) = viewModelScope.launch {

@@ -17,11 +17,7 @@ data class PushPayload(val title: String, val body: String, val type: String?) {
     val channel: PushChannel get() = PushChannel.forType(type)
 
     /** The screen a tap opens. */
-    val route: String get() = when (channel) {
-        PushChannel.Messages, PushChannel.Mentions, PushChannel.VoiceJoins -> Routes.VOICE
-        PushChannel.NowPlaying -> Routes.MUSIC_STREAM
-        PushChannel.Other -> Routes.NOTIFICATIONS
-    }
+    val route: String get() = channel.route
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
@@ -45,6 +41,13 @@ enum class PushChannel(val id: String, val displayName: String, val important: B
     VoiceJoins("push_voice_join", "Voice joins", important = false),
     NowPlaying("push_music", "Now playing (music)", important = false),
     Other("push_other", "Other notifications", important = false);
+
+    /** The screen a push, or a notification on the widget, of this kind opens. */
+    val route: String get() = when (this) {
+        Messages, Mentions, VoiceJoins -> Routes.VOICE
+        NowPlaying -> Routes.MUSIC_STREAM
+        Other -> Routes.NOTIFICATIONS
+    }
 
     companion object {
         fun forType(type: String?): PushChannel = when (type) {

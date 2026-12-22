@@ -67,6 +67,7 @@ data class PlayerState(
 @Singleton
 class PlayerConnection @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val lastQueue: LastQueueStore,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -86,6 +87,9 @@ class PlayerConnection @Inject constructor(
 
     /** A play() that arrived before the controller finished binding; replayed on connect. */
     private var pendingPlay: (() -> Unit)? = null
+
+    /** Whether what plays now is the remembered queue, so moving through it updates the saved spot. */
+    private var playingRememberedQueue = false
 
     init {
         connect()
@@ -108,6 +112,21 @@ class PlayerConnection @Inject constructor(
                     while (playing) {
                         controller?.let(::publish)
                         delay(POSITION_TICK_MS)
+                    }
+                }
+        }
+        // The spot in the remembered queue is saved on pause and on every change of song, never on the
+        // position tick, so playing doesn't write to storage twice a second.
+        scope.launch {
+            _state
+                .map { it.mediaId to it.isPlaying }
+                .distinctUntilChanged()
+                .collect { (mediaId, _) ->
+                    if (playingRememberedQueue) {
+                        // A song that played to the end is resumed from its start, not from its last second.
+                        val ended = controller?.playbackState == Player.STATE_ENDED
+                        val position = if (ended) 0L else controller?.currentPosition ?: 0L
+                        lastQueue.moveTo(mediaId, position, _state.value.shuffle)
                     }
                 }
         }
@@ -177,10 +196,21 @@ class PlayerConnection @Inject constructor(
         if (Looper.myLooper() == Looper.getMainLooper()) block() else scope.launch { block() }
     }
 
-    /** Play [queue], starting at [startIndex]. Shuffle/next/prev come free from ExoPlayer. */
+    /**
+     * Play [queue], starting at [startIndex]. Shuffle/next/prev come free from ExoPlayer.
+     *
+     * @param queueName the playlist's name, shown by the Now playing widget when it offers to resume.
+     * @param remember false for live stream songs, which are not offered for resuming later.
+     */
     // Explicit Unit: the body references play() via pendingPlay, which otherwise makes the
     // return type recursive and fails inference.
-    fun play(queue: List<MediaFile>, startIndex: Int, startPositionMs: Long = 0L): Unit = onMain {
+    fun play(
+        queue: List<MediaFile>,
+        startIndex: Int,
+        startPositionMs: Long = 0L,
+        queueName: String = "",
+        remember: Boolean = true,
+    ): Unit = onMain {
         val items = queue.map { it.toMediaItem() }
         if (items.isNotEmpty()) {
             val c = controller
@@ -188,14 +218,24 @@ class PlayerConnection @Inject constructor(
                 // The controller binds to PlaybackService asynchronously, so on a cold start it
                 // is still null for the first few hundred ms. Replay once connected instead of
                 // dropping the request.
-                pendingPlay = { play(queue, startIndex, startPositionMs) }
+                pendingPlay = { play(queue, startIndex, startPositionMs, queueName, remember) }
             } else {
                 pendingPlay = null
-                c.setMediaItems(items, startIndex.coerceIn(0, items.lastIndex), startPositionMs.coerceAtLeast(0L))
+                val start = startIndex.coerceIn(0, items.lastIndex)
+                playingRememberedQueue = remember && lastQueue.remember(queue, start, startPositionMs, queueName)
+                c.setMediaItems(items, start, startPositionMs.coerceAtLeast(0L))
                 c.prepare()
                 c.play()
             }
         }
+    }
+
+    /** Plays the remembered queue from the song and position it stopped at. False when nothing is remembered. */
+    fun resumeLastQueue(): Boolean {
+        val saved = lastQueue.queue.value ?: return false
+        setShuffle(saved.shuffle)
+        play(saved.items, saved.index, saved.positionMs, saved.name)
+        return true
     }
 
     fun togglePlayPause() = onMain {

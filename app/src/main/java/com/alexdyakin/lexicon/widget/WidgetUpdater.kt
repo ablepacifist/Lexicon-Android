@@ -1,0 +1,94 @@
+package com.alexdyakin.lexicon.widget
+
+import android.content.Context
+import androidx.glance.appwidget.updateAll
+import com.alexdyakin.lexicon.data.NotificationRepository
+import com.alexdyakin.lexicon.lexi.LexiAssistant
+import com.alexdyakin.lexicon.lexi.LexiService
+import com.alexdyakin.lexicon.lexi.timers.TimerStore
+import com.alexdyakin.lexicon.media.LastQueueStore
+import com.alexdyakin.lexicon.media.PlayerConnection
+import com.alexdyakin.lexicon.push.PushChannel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Redraws the widgets when what they show changes. Widgets only change when told to, so everything that can change
+ * one goes through here: timers, Lexi switching on or off, the player, the notification feed, pushes and signing out.
+ */
+@Singleton
+class WidgetUpdater @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val timerStore: TimerStore,
+    private val assistant: LexiAssistant,
+    private val player: PlayerConnection,
+    private val lastQueue: LastQueueStore,
+    private val notifications: NotificationRepository,
+    private val widgetData: WidgetData,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Called once, when the app's process starts. */
+    fun start() {
+        scope.launch {
+            combine(timerStore.timers, assistant.state.map(LexiService::isRunning)) { timers, on -> timers to on }
+                .distinctUntilChanged()
+                .collect { LexiWidget().updateAll(context) }
+        }
+        scope.launch {
+            // Only what the widget shows: the position ticks twice a second while playing.
+            combine(player.state, lastQueue.queue) { state, queue ->
+                listOf(state.mediaId, state.title, state.subtitle, state.isPlaying, state.hasNext, queue?.current?.id, queue?.name)
+            }
+                .distinctUntilChanged()
+                .collect { NowPlayingWidget().updateAll(context) }
+        }
+        scope.launch {
+            // The first value is the empty feed the repository starts with, not news.
+            notifications.feed.drop(1).collect { feed ->
+                widgetData.takeFeed(feed)
+                NotificationsWidget().updateAll(context)
+            }
+        }
+    }
+
+    /** A push arrived: the notification list changed, and for a now-playing push so did the stream. */
+    fun onPush(channel: PushChannel) {
+        scope.launch {
+            widgetData.refreshNotifications()
+            NotificationsWidget().updateAll(context)
+        }
+        if (channel == PushChannel.NowPlaying) {
+            scope.launch {
+                widgetData.refreshStream()
+                NowPlayingWidget().updateAll(context)
+            }
+        }
+    }
+
+    /** After signing in or out, when every widget's content changes at once. */
+    fun redrawAll() {
+        widgetData.checkSignedIn()
+        scope.launch {
+            LexiWidget().updateAll(context)
+            NowPlayingWidget().updateAll(context)
+            NotificationsWidget().updateAll(context)
+        }
+    }
+
+    /** On sign-out: the next person on the phone must not see this player's notifications or queue. */
+    fun forgetSignedOutPlayer() {
+        widgetData.clear()
+        lastQueue.clear()
+        redrawAll()
+    }
+}

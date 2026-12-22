@@ -161,6 +161,12 @@ class LexiService : Service() {
             context.stopService(Intent(context, LexiService::class.java))
         }
 
+        /** Makes a running Lexi listen without the wake word, as the notification's Ask button does. */
+        fun askIntent(context: Context): Intent = Intent(context, LexiService::class.java).setAction(ACTION_ASK)
+
+        /** Whether Lexi is switched on and holding the microphone. */
+        fun isRunning(state: LexiState): Boolean = state !is LexiState.Off && state !is LexiState.Failed
+
         /** Opens the app on Lexi's screen, from a notification. */
         fun openScreen(context: Context): PendingIntent = PendingIntent.getActivity(
             context,

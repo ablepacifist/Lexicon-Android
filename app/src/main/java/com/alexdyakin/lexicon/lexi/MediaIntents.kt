@@ -67,6 +67,15 @@ private val ALL_MUSIC = setOf(
     "my music", "everything", "all", "music", "all music", "my library", "all my music",
 )
 
+/**
+ * "play a song", "play something": no title, so the whole library on shuffle. Searched as a title, "a song" found
+ * the audiobook "Song of Swords".
+ */
+private val ANY_MUSIC = ALL_MUSIC + setOf(
+    "a song", "song", "songs", "some songs", "a track", "something", "anything", "some music",
+    "a random song", "random song", "random songs", "random music", "any song", "any music",
+)
+
 /** Returns the command this transcript is, or null to let the brain answer it. */
 fun matchMediaIntent(text: String): MediaIntent? {
     if (STOP.containsMatchIn(text)) return MediaIntent.Stop
@@ -94,6 +103,7 @@ fun matchMediaIntent(text: String): MediaIntent? {
     PLAY.find(text)?.let { match ->
         val query = match.groupValues[1].trim()
         if (query.isEmpty()) return null
+        if (query.lowercase() in ANY_MUSIC) return MediaIntent.PlayCollection(query = null, shuffle = true, all = true)
         // "play X on shuffle", with no "playlist" keyword, means a collection.
         return if (match.groupValues[2].isNotEmpty()) {
             MediaIntent.PlayCollection(query = query, shuffle = true, all = false)

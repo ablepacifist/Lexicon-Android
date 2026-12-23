@@ -42,6 +42,11 @@ data class PlayerState(
     val title: String = "",
     val subtitle: String = "",
     val isPlaying: Boolean = false,
+    /**
+     * True while playing, and also while playback is only held back for a moment: buffering, or paused while
+     * another app (Lexi listening, a phone call) has the audio. Unlike [isPlaying], it stays true through those.
+     */
+    val wantsToPlay: Boolean = false,
     val positionMs: Long = 0,
     val durationMs: Long = 0,
     val shuffle: Boolean = false,
@@ -168,6 +173,7 @@ class PlayerConnection @Inject constructor(
             title = md.title?.toString().orEmpty(),
             subtitle = md.artist?.toString().orEmpty(),
             isPlaying = p.isPlaying,
+            wantsToPlay = p.playWhenReady && p.currentMediaItem != null && p.playbackState != Player.STATE_ENDED,
             positionMs = p.currentPosition.coerceAtLeast(0),
             durationMs = p.duration.takeIf { it > 0 } ?: 0,
             shuffle = p.shuffleModeEnabled,

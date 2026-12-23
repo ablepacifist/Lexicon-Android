@@ -57,6 +57,16 @@ class MediaIntentsTest {
     }
 
     @Test
+    fun `asking for any song shuffles the library instead of searching for the words`() {
+        val wholeLibrary = MediaIntent.PlayCollection(query = null, shuffle = true, all = true)
+        for (phrase in listOf("play a song", "Play a song.", "play something", "play some music", "play music", "play a random song")) {
+            assertEquals(phrase, wholeLibrary, matchMediaIntent(phrase))
+        }
+        // A real title that merely contains "song" is still a title.
+        assertEquals(MediaIntent.PlayTrack("song of swords"), matchMediaIntent("play song of swords"))
+    }
+
+    @Test
     fun `shuffling the whole library`() {
         assertEquals(
             MediaIntent.PlayCollection(query = null, shuffle = true, all = true),

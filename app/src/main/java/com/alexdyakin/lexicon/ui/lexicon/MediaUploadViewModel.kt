@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.alexdyakin.lexicon.data.ApiResult
 import com.alexdyakin.lexicon.data.MediaFile
+import com.alexdyakin.lexicon.data.MediaRepository
 import com.alexdyakin.lexicon.data.MediaUpdateRequest
 import com.alexdyakin.lexicon.data.TorrentProgress
 import com.alexdyakin.lexicon.data.TokenStore
@@ -47,7 +48,7 @@ data class MediaUploadUiState(
 
 @HiltViewModel
 class MediaUploadViewModel @Inject constructor(
-    private val api: MediaApi,
+    private val mediaRepository: MediaRepository,
     @ForUploads private val uploadApi: MediaApi,
     @ApplicationContext private val context: Context,
     private val playlistApi: PlaylistApi,
@@ -89,15 +90,15 @@ class MediaUploadViewModel @Inject constructor(
         }
     }
 
-    fun loadMyMedia() = loadBrowse(BrowseSource.MY) { api.byUser(tokenStore.userId) }
+    fun loadMyMedia() = loadBrowse(BrowseSource.MY) { mediaRepository.byUser(tokenStore.userId) }
 
-    fun loadPublicMedia() = loadBrowse(BrowseSource.PUBLIC) { api.public() }
+    fun loadPublicMedia() = loadBrowse(BrowseSource.PUBLIC) { mediaRepository.public() }
 
-    fun searchMedia(query: String) = loadBrowse(BrowseSource.SEARCH) { api.search(query) }
+    fun searchMedia(query: String) = loadBrowse(BrowseSource.SEARCH) { mediaRepository.search(query) }
 
     fun updateMedia(mediaId: Int, title: String, description: String, isPublic: Boolean) = viewModelScope.launch {
         _state.value = _state.value.copy(saving = true, message = null)
-        when (val result = safeApiCall { api.update(mediaId, tokenStore.userId, MediaUpdateRequest(title = title, description = description, isPublic = isPublic)) }) {
+        when (val result = mediaRepository.update(mediaId, tokenStore.userId, MediaUpdateRequest(title = title, description = description, isPublic = isPublic))) {
             is ApiResult.Success -> {
                 _state.value = _state.value.copy(saving = false, message = "Media updated.")
                 refreshBrowse()
@@ -110,7 +111,7 @@ class MediaUploadViewModel @Inject constructor(
 
     fun deleteMedia(mediaId: Int) = viewModelScope.launch {
         _state.value = _state.value.copy(saving = true, message = null)
-        when (val result = safeApiCall { api.delete(mediaId, tokenStore.userId) }) {
+        when (val result = mediaRepository.delete(mediaId, tokenStore.userId)) {
             is ApiResult.Success -> {
                 _state.value = _state.value.copy(saving = false, message = "Media deleted.")
                 refreshBrowse()
@@ -246,9 +247,9 @@ class MediaUploadViewModel @Inject constructor(
         const val TORRENT_POLL_MS = 3000L
     }
 
-    private fun loadBrowse(source: BrowseSource, call: suspend () -> List<MediaFile>) = viewModelScope.launch {
+    private fun loadBrowse(source: BrowseSource, call: suspend () -> ApiResult<List<MediaFile>>) = viewModelScope.launch {
         _state.value = _state.value.copy(loading = true, message = null, browseSource = source)
-        when (val result = safeApiCall { call() }) {
+        when (val result = call()) {
             is ApiResult.Success -> _state.value = _state.value.copy(loading = false, mediaFiles = result.data)
             is ApiResult.Failure -> _state.value = _state.value.copy(loading = false, message = result.message)
             ApiResult.Unauthorized -> _state.value = _state.value.copy(loading = false, message = "Sign in again to browse media.")

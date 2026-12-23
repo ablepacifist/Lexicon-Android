@@ -5,11 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.alexdyakin.lexicon.data.ApiResult
 import com.alexdyakin.lexicon.data.MediaFile
 import com.alexdyakin.lexicon.data.MediaKind
+import com.alexdyakin.lexicon.data.MediaRepository
 import com.alexdyakin.lexicon.data.MediaUpdateRequest
 import com.alexdyakin.lexicon.data.Playlist
 import com.alexdyakin.lexicon.data.TokenStore
-import com.alexdyakin.lexicon.data.api.MediaApi
-import com.alexdyakin.lexicon.data.api.PlaybackApi
 import com.alexdyakin.lexicon.data.api.PlaylistApi
 import com.alexdyakin.lexicon.data.safeApiCall
 import com.alexdyakin.lexicon.media.PlayerConnection
@@ -45,9 +44,8 @@ data class DedicatedPlayerUiState(
 
 @HiltViewModel
 class DedicatedMediaPlayerViewModel @Inject constructor(
-    private val mediaApi: MediaApi,
+    private val mediaRepository: MediaRepository,
     private val playlistApi: PlaylistApi,
-    private val playbackApi: PlaybackApi,
     private val tokenStore: TokenStore,
     val player: PlayerConnection,
 ) : ViewModel() {
@@ -98,9 +96,9 @@ class DedicatedMediaPlayerViewModel @Inject constructor(
     fun canEdit(media: MediaFile): Boolean = media.uploadedBy == tokenStore.userId || media.id in ownIds
 
     private suspend fun loadLibrary(mode: DedicatedMediaMode): Pair<List<MediaFile>, String?> {
-        val mine = safeApiCall { mediaApi.byUser(tokenStore.userId) }
+        val mine = mediaRepository.byUser(tokenStore.userId)
         mine.successOrNull?.let { list -> ownIds = list.map { it.id }.toSet() }
-        val pub = safeApiCall { mediaApi.public() }
+        val pub = mediaRepository.public()
         val merged = (mine.successOrNull.orEmpty() + pub.successOrNull.orEmpty())
             .associateBy { it.id }
             .values
@@ -170,9 +168,7 @@ class DedicatedMediaPlayerViewModel @Inject constructor(
     }
 
     fun updateMedia(mediaId: Int, title: String, description: String, isPublic: Boolean) = viewModelScope.launch {
-        when (val result = safeApiCall {
-            mediaApi.update(mediaId, tokenStore.userId, MediaUpdateRequest(title = title.trim(), description = description.trim(), isPublic = isPublic))
-        }) {
+        when (val result = mediaRepository.update(mediaId, tokenStore.userId, MediaUpdateRequest(title = title.trim(), description = description.trim(), isPublic = isPublic))) {
             is ApiResult.Success -> refresh()
             is ApiResult.Failure -> _state.value = _state.value.copy(error = result.message)
             ApiResult.Unauthorized -> _state.value = _state.value.copy(error = "Only the uploader can edit this media file.")
@@ -250,12 +246,8 @@ class DedicatedMediaPlayerViewModel @Inject constructor(
         }
     }
 
-    private suspend fun loadResumeMs(mediaFileId: Int): Long {
-        return when (val result = safeApiCall { playbackApi.position(tokenStore.userId, mediaFileId) }) {
-            is ApiResult.Success -> result.data.takeIf { it.found && !it.completed && it.position > 0.0 }?.position?.times(1_000)?.toLong() ?: 0L
-            else -> 0L
-        }
-    }
+    private suspend fun loadResumeMs(mediaFileId: Int): Long =
+        mediaRepository.resumePositionMs(tokenStore.userId, mediaFileId)
 
     val bearerToken: String get() = tokenStore.token.orEmpty()
 }

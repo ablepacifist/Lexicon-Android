@@ -6,12 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.alexdyakin.lexicon.data.ApiResult
 import com.alexdyakin.lexicon.data.MediaFile
 import com.alexdyakin.lexicon.data.MediaKind
+import com.alexdyakin.lexicon.data.MediaRepository
 import com.alexdyakin.lexicon.data.MediaUpdateRequest
-import com.alexdyakin.lexicon.data.PlaybackPositionRequest
 import com.alexdyakin.lexicon.data.TokenStore
-import com.alexdyakin.lexicon.data.api.MediaApi
-import com.alexdyakin.lexicon.data.api.PlaybackApi
-import com.alexdyakin.lexicon.data.safeApiCall
 import com.alexdyakin.lexicon.media.PlayerConnection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -58,8 +55,7 @@ data class MediaUiState(
 
 @HiltViewModel
 class MediaViewModel @Inject constructor(
-    private val mediaApi: MediaApi,
-    private val playbackApi: PlaybackApi,
+    private val mediaRepository: MediaRepository,
     private val tokenStore: TokenStore,
     val player: PlayerConnection,
     @ApplicationContext context: Context,
@@ -77,7 +73,7 @@ class MediaViewModel @Inject constructor(
     fun refresh() {
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
-            when (val result = safeApiCall { mediaApi.recent(200) }) {
+            when (val result = mediaRepository.recent()) {
                 is ApiResult.Success ->
                     _state.value = _state.value.copy(loading = false, all = result.data)
                 is ApiResult.Unauthorized ->
@@ -94,9 +90,7 @@ class MediaViewModel @Inject constructor(
     fun updateMedia(mediaId: Int, title: String, description: String) {
         viewModelScope.launch {
             _state.value = _state.value.copy(saving = true, error = null)
-            when (val result = safeApiCall {
-                mediaApi.update(mediaId, tokenStore.userId, MediaUpdateRequest(title = title.trim(), description = description.trim()))
-            }) {
+            when (val result = mediaRepository.update(mediaId, tokenStore.userId, MediaUpdateRequest(title = title.trim(), description = description.trim()))) {
                 is ApiResult.Success -> refresh()
                 is ApiResult.Failure -> _state.value = _state.value.copy(saving = false, error = result.message)
                 ApiResult.Unauthorized -> _state.value = _state.value.copy(saving = false, error = "Only the uploader can edit this media file.")
@@ -107,7 +101,7 @@ class MediaViewModel @Inject constructor(
     fun deleteMedia(mediaId: Int) {
         viewModelScope.launch {
             _state.value = _state.value.copy(saving = true, error = null)
-            when (val result = safeApiCall { mediaApi.delete(mediaId, tokenStore.userId) }) {
+            when (val result = mediaRepository.delete(mediaId, tokenStore.userId)) {
                 is ApiResult.Success -> refresh()
                 is ApiResult.Failure -> _state.value = _state.value.copy(saving = false, error = result.message)
                 ApiResult.Unauthorized -> _state.value = _state.value.copy(saving = false, error = "Only the uploader can delete this media file.")
@@ -135,15 +129,8 @@ class MediaViewModel @Inject constructor(
         playbackPrefs.edit().putFloat(KEY_AUDIOBOOK_SPEED, speed).apply()
     }
 
-    private suspend fun loadResumePositionMs(mediaFileId: Int): Long {
-        if (tokenStore.userId <= 0) return 0L
-        return when (val result = safeApiCall { playbackApi.position(tokenStore.userId, mediaFileId) }) {
-            is ApiResult.Success -> result.data
-                .takeIf { it.found && !it.completed && it.position > 0.0 }
-                ?.position?.times(1_000)?.toLong() ?: 0L
-            else -> 0L
-        }
-    }
+    private suspend fun loadResumePositionMs(mediaFileId: Int): Long =
+        mediaRepository.resumePositionMs(tokenStore.userId, mediaFileId)
 
     private companion object {
         const val KEY_AUDIOBOOK_SPEED = "audiobook_speed"

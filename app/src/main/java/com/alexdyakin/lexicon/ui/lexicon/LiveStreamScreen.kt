@@ -1,6 +1,8 @@
 package com.alexdyakin.lexicon.ui.lexicon
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -59,6 +61,11 @@ import com.alexdyakin.lexicon.ui.components.SplitActions
 import com.alexdyakin.lexicon.ui.theme.Elevation
 import com.alexdyakin.lexicon.ui.theme.Radii
 import com.alexdyakin.lexicon.ui.theme.Sizes
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import com.alexdyakin.lexicon.ui.theme.Spacing
 import com.alexdyakin.lexicon.ui.theme.Status
 
@@ -70,6 +77,7 @@ fun LiveStreamScreen(
     viewModel: LiveStreamViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
+    val playerState by viewModel.player.state.collectAsState()
     var showAddMedia by remember { mutableStateOf(false) }
     var showPlaylists by remember { mutableStateOf(false) }
 
@@ -222,6 +230,32 @@ fun LiveStreamScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                    }
+                }
+            }
+
+            if (!isMusic && playerState.mediaId != null && playerState.isVideo) {
+                item {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 220.dp)
+                            .background(Color.Black),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AndroidView(
+                            factory = { ctx ->
+                                PlayerView(ctx).apply {
+                                    useController = true
+                                    controllerShowTimeoutMs = 3_500
+                                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                                    this.player = viewModel.player.playerOrNull()
+                                }
+                            },
+                            update = { it.player = viewModel.player.playerOrNull() },
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                 }
             }

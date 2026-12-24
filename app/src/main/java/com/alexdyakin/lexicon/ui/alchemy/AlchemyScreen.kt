@@ -474,11 +474,11 @@ private fun IngredientCard(ingredient: Ingredient, selected: Boolean, onConsume:
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = onConsume) { Text("Eat") }
+                TextButton(onClick = onConsume, enabled = ingredient.quantity > 0) { Text("Eat") }
                 if (selected) {
                     Button(onClick = onSelect) { Text("Chosen") }
                 } else {
-                    TextButton(onClick = onSelect) { Text("Brew") }
+                    TextButton(onClick = onSelect, enabled = ingredient.quantity > 0) { Text("Brew") }
                 }
             }
 

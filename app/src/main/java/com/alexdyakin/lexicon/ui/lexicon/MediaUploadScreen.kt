@@ -288,7 +288,9 @@ fun MediaUploadScreen(onBack: () -> Unit, viewModel: MediaUploadViewModel = hilt
                         )
                         Text(
                             "The Lexicon machine downloads this over its VPN and adds only the " +
-                                ".mp3 and .mp4 files — nothing else in the torrent is downloaded. " +
+                                ".mp3, .mp4 and .mkv files — nothing else in the torrent is downloaded. " +
+                                "An .mkv video is converted to .mp4 so it plays everywhere, which can " +
+                                "take a while for long or 4K videos. " +
                                 "Deleting an added file later also removes it from the torrent.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

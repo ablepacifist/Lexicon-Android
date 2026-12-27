@@ -193,7 +193,8 @@ interface MediaApi {
 
 /**
  * Torrent downloads. The server hands the torrent to qBittorrent on the Lexicon machine,
- * which pulls it over its VPN and adds only the .mp3 and .mp4 files to the library.
+ * which pulls it over its VPN and adds only the .mp3, .mp4 and .mkv files to the library
+ * (an .mkv is converted to .mp4 first).
  */
 interface TorrentApi {
     /** Whether a torrent can be queued right now, and why not when it cannot. */

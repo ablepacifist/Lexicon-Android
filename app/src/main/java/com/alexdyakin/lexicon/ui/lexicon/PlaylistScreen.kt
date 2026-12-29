@@ -82,7 +82,7 @@ fun PlaylistScreen(onBack: () -> Unit, viewModel: PlaylistViewModel = hiltViewMo
             },
             playlistType = detail.mediaType,
             onDismiss = { adding = false },
-            onAdd = { viewModel.add(it); adding = false },
+            onAdd = { viewModel.add(it) },
         )
     }
     deleteConfirm?.let { target ->

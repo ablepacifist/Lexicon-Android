@@ -96,9 +96,9 @@ class PlaylistViewModel @Inject constructor(
     fun open(id: Int) = viewModelScope.launch {
         _state.value = _state.value.copy(loading = true, error = null)
         when (val result = safeApiCall { playlistApi.byId(id) }) {
-            is ApiResult.Success -> _state.value = _state.value.copy(loading = false, detail = result.data)
-            is ApiResult.Failure -> _state.value = _state.value.copy(loading = false, error = result.message)
-            ApiResult.Unauthorized -> _state.value = _state.value.copy(loading = false, error = "Sign in again to manage playlists.")
+            is ApiResult.Success -> _state.value = _state.value.copy(loading = false, saving = false, detail = result.data)
+            is ApiResult.Failure -> _state.value = _state.value.copy(loading = false, saving = false, error = result.message)
+            ApiResult.Unauthorized -> _state.value = _state.value.copy(loading = false, saving = false, error = "Sign in again to manage playlists.")
         }
     }
 

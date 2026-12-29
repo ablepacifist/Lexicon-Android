@@ -620,10 +620,13 @@ private fun AddMediaDialog(
 ) {
     var query by remember { mutableStateOf("") }
     val compatible = media.filter { item ->
-        (playlistType.equals("MUSIC", true) && item.kind == MediaKind.AUDIO ||
-            playlistType.equals("VIDEO", true) && item.kind == MediaKind.VIDEO ||
-            playlistType.equals("AUDIOBOOK", true) && item.kind == MediaKind.AUDIOBOOK) &&
-            item.displayTitle.contains(query, true)
+        val typeMatch = when {
+            playlistType.equals("MUSIC", true) -> item.kind == MediaKind.AUDIO
+            playlistType.equals("VIDEO", true) -> item.kind == MediaKind.VIDEO
+            playlistType.equals("AUDIOBOOK", true) -> item.kind == MediaKind.AUDIOBOOK
+            else -> item.isPlayable
+        }
+        typeMatch && item.displayTitle.contains(query, true)
     }
     AlertDialog(
         onDismissRequest = onDismiss,

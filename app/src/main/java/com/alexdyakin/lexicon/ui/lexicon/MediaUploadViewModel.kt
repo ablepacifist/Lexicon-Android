@@ -185,7 +185,7 @@ class MediaUploadViewModel @Inject constructor(
             when (val result = safeApiCall { call() }) {
                 is ApiResult.Success -> _state.value = _state.value.copy(
                     saving = false,
-                    message = "Downloading \"${result.data.name}\". Only .mp3 and .mp4 files will be added.",
+                    message = "Downloading \"${result.data.name}\". Only .mp3, .mp4 and .mkv files will be added; .mkv videos are converted to .mp4 first.",
                 )
                 is ApiResult.Failure -> _state.value = _state.value.copy(saving = false, message = result.message)
                 ApiResult.Unauthorized -> _state.value =

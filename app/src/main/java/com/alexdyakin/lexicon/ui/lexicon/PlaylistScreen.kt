@@ -81,6 +81,7 @@ fun PlaylistScreen(onBack: () -> Unit, viewModel: PlaylistViewModel = hiltViewMo
                 it.isPlayable && it.id !in detail.items.map { item -> item.mediaFileId }
             },
             playlistType = detail.mediaType,
+            currentUserId = state.currentUserId,
             onDismiss = { adding = false },
             onAdd = { viewModel.add(it) },
         )
@@ -611,22 +612,43 @@ private fun PlaylistEditorDialog(
     )
 }
 
+private enum class MediaSource(val label: String) { ALL("All"), MINE("Mine"), PUBLIC("Public") }
+private enum class MediaSort(val label: String) { NEWEST("Newest"), OLDEST("Oldest"), AZ("A-Z"), ZA("Z-A") }
+
 @Composable
 private fun AddMediaDialog(
     media: List<MediaFile>,
     playlistType: String,
+    currentUserId: Int,
     onDismiss: () -> Unit,
     onAdd: (MediaFile) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
-    val compatible = media.filter { item ->
-        val typeMatch = when {
-            playlistType.equals("MUSIC", true) -> item.kind == MediaKind.AUDIO
-            playlistType.equals("VIDEO", true) -> item.kind == MediaKind.VIDEO
-            playlistType.equals("AUDIOBOOK", true) -> item.kind == MediaKind.AUDIOBOOK
-            else -> item.isPlayable
+    var source by remember { mutableStateOf(MediaSource.ALL) }
+    var sort by remember { mutableStateOf(MediaSort.NEWEST) }
+    val compatible = remember(media, query, source, sort, playlistType) {
+        media.filter { item ->
+            val typeMatch = when {
+                playlistType.equals("MUSIC", true) -> item.kind == MediaKind.AUDIO
+                playlistType.equals("VIDEO", true) -> item.kind == MediaKind.VIDEO
+                playlistType.equals("AUDIOBOOK", true) -> item.kind == MediaKind.AUDIOBOOK
+                else -> item.isPlayable
+            }
+            val sourceMatch = when (source) {
+                MediaSource.ALL -> true
+                MediaSource.MINE -> item.uploadedBy == currentUserId
+                MediaSource.PUBLIC -> item.uploadedBy != currentUserId
+            }
+            val queryMatch = query.isBlank() || item.displayTitle.contains(query, true)
+            typeMatch && sourceMatch && queryMatch
+        }.let { list ->
+            when (sort) {
+                MediaSort.NEWEST -> list.sortedByDescending { it.uploadDate }
+                MediaSort.OLDEST -> list.sortedBy { it.uploadDate }
+                MediaSort.AZ -> list.sortedBy { it.displayTitle.lowercase() }
+                MediaSort.ZA -> list.sortedByDescending { it.displayTitle.lowercase() }
+            }
         }
-        typeMatch && item.displayTitle.contains(query, true)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -640,6 +662,16 @@ private fun AddMediaDialog(
                     "Search ${playlistType.lowercase()}",
                     singleLine = true,
                 )
+                ActionRow {
+                    MediaSource.entries.forEach { s ->
+                        LexChip(label = s.label, selected = source == s, onClick = { source = s })
+                    }
+                }
+                ActionRow {
+                    MediaSort.entries.forEach { s ->
+                        LexChip(label = s.label, selected = sort == s, onClick = { sort = s })
+                    }
+                }
                 if (compatible.isEmpty()) {
                     Text(
                         "Nothing to add.",
@@ -647,8 +679,6 @@ private fun AddMediaDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    // Was a fixed height(300.dp), which cannot shrink on a short screen or at a
-                    // large font scale. A max lets the dialog size itself to the list.
                     LazyColumn(Modifier.heightIn(max = 320.dp)) {
                         itemsIndexed(compatible, key = { _, item -> item.id }) { _, item ->
                             ListRow(

@@ -409,7 +409,8 @@ data class MediaFile(
         mediaType.equals("VIDEO", true) -> MediaKind.VIDEO
         mediaType.contains("AUDIOBOOK", true) -> MediaKind.AUDIOBOOK
         mediaType.equals("IMAGE", true) -> MediaKind.IMAGE
-        mediaType.isNotBlank() -> MediaKind.AUDIO
+        mediaType.equals("OTHER", true) -> MediaKind.OTHER
+        mediaType.equals("MUSIC", true) || mediaType.equals("AUDIO", true) -> MediaKind.AUDIO
         contentType.startsWith("video/") -> MediaKind.VIDEO
         contentType.startsWith("audio/") -> MediaKind.AUDIO
         else -> MediaKind.OTHER

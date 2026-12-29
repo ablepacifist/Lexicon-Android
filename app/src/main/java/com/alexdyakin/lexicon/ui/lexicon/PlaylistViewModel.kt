@@ -72,13 +72,22 @@ class PlaylistViewModel @Inject constructor(
         _state.value = _state.value.copy(loading = true, error = null)
         val mine = safeApiCall { playlistApi.byUser(tokenStore.userId) }
         val public = safeApiCall { playlistApi.public() }
-        val media = safeApiCall { mediaApi.recent(200) }
+        val ownMedia = safeApiCall { mediaApi.byUser(tokenStore.userId) }
+        val pubMedia = safeApiCall { mediaApi.public() }
+        val merged = buildList {
+            ownMedia.successOrNull?.forEach { add(it) }
+            val seen = map { it.id }.toSet()
+            pubMedia.successOrNull?.filter { it.id !in seen }?.forEach { add(it) }
+        }
         _state.value = _state.value.copy(
             loading = false,
             mine = mine.successOrNull.orEmpty(),
             public = public.successOrNull.orEmpty(),
-            availableMedia = media.successOrNull.orEmpty(),
-            error = (mine as? ApiResult.Failure)?.message ?: (public as? ApiResult.Failure)?.message,
+            availableMedia = merged,
+            error = (mine as? ApiResult.Failure)?.message
+                ?: (public as? ApiResult.Failure)?.message
+                ?: (ownMedia as? ApiResult.Failure)?.message
+                ?: (pubMedia as? ApiResult.Failure)?.message,
         )
     }
 

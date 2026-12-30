@@ -23,6 +23,7 @@ interface LexiconIdentity {
 object Permissions {
     const val HOLDFAST_ADVANCE_TIME = "HOLDFAST_ADVANCE_TIME"
     const val HOLDFAST_DELETE = "HOLDFAST_DELETE"
+    const val MANAGE_LIGHTS = "MANAGE_LIGHTS"
 }
 
 @Singleton

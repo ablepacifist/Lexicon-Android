@@ -45,6 +45,7 @@ import com.alexdyakin.lexicon.lexi.LexiService
 import com.alexdyakin.lexicon.lexi.LexiSettingsStore
 import com.alexdyakin.lexicon.ui.lexi.LexiScreen
 import com.alexdyakin.lexicon.ui.weather.WeatherScreen
+import com.alexdyakin.lexicon.ui.lights.LightsScreen
 import com.alexdyakin.lexicon.ui.components.LaunchSequence
 import com.alexdyakin.lexicon.ui.alchemy.AlchemyScreen
 import com.alexdyakin.lexicon.ui.alchemy.KnowledgeBookScreen
@@ -117,6 +118,7 @@ object Routes {
     const val VOICE = "voice"
     const val LEXI = "lexi"
     const val WEATHER = "weather"
+    const val LIGHTS = "lights"
 }
 
 @AndroidEntryPoint
@@ -449,6 +451,7 @@ private fun LexiconApp(
         composable(Routes.VOICE) { VoiceScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.LEXI) { LexiScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.WEATHER) { WeatherScreen(onBack = { navController.popBackStack() }) }
+        composable(Routes.LIGHTS) { LightsScreen(onBack = { navController.popBackStack() }) }
     }
 
     // Deep link from a notification, or from the screenshot sweep. Honoured only for a

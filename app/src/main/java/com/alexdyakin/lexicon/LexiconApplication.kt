@@ -3,6 +3,7 @@ package com.alexdyakin.lexicon
 import android.app.Application
 import com.alexdyakin.lexicon.lexi.timers.TimerStore
 import com.alexdyakin.lexicon.media.AudiobookPlaybackPositionTracker
+import com.alexdyakin.lexicon.media.LightPlaybackReporter
 import com.alexdyakin.lexicon.push.PhonePush
 import com.alexdyakin.lexicon.widget.WidgetUpdater
 import dagger.hilt.android.HiltAndroidApp
@@ -18,6 +19,8 @@ class LexiconApplication : Application() {
 
 	@Inject lateinit var phonePush: PhonePush
 
+	@Inject lateinit var lightPlaybackReporter: LightPlaybackReporter
+
 	@Inject lateinit var widgetUpdater: WidgetUpdater
 
 	override fun onCreate() {
@@ -26,5 +29,6 @@ class LexiconApplication : Application() {
 		phonePush.renewRegistration()
 		// Home-screen widgets only change when told to; this watches everything they show.
 		widgetUpdater.start()
+		lightPlaybackReporter.start()
 	}
 }

@@ -50,6 +50,26 @@ suspend inline fun <T> safeApiCall(crossinline block: suspend () -> T): ApiResul
 }
 
 /**
+ * [safeApiCall] for what depends on something outside Lexicon, such as the National Weather Service or the light hub.
+ * When that is down Lexicon answers 503 with a sentence for the player, which the shared handler would drop.
+ */
+suspend fun <T> explainedApiCall(block: suspend () -> T): ApiResult<T> {
+    var serviceDownReason: String? = null
+    val result = safeApiCall {
+        try {
+            block()
+        } catch (e: HttpException) {
+            if (e.code() == SERVICE_UNAVAILABLE) serviceDownReason = e.serverReason()
+            throw e
+        }
+    }
+    val reason = serviceDownReason
+    return if (result is ApiResult.Failure && reason != null) ApiResult.Failure(reason, SERVICE_UNAVAILABLE) else result
+}
+
+private const val SERVICE_UNAVAILABLE = 503
+
+/**
  * The reason a server gave for refusing a request, when it wrote one for the user: the
  * "error" or "message" field of a JSON body (Lexicon: "That torrent is already in your
  * torrent list"), or a short plain-text body (the game servers: "Too far away"). Never an HTML

@@ -1,8 +1,12 @@
 package com.alexdyakin.lexicon.widget
 
 import com.alexdyakin.lexicon.Routes
+import com.alexdyakin.lexicon.data.ApiResult
 import com.alexdyakin.lexicon.data.AppNotification
 import com.alexdyakin.lexicon.data.CurrentWeather
+import com.alexdyakin.lexicon.data.HomeLights
+import com.alexdyakin.lexicon.data.Light
+import com.alexdyakin.lexicon.data.LightState
 import com.alexdyakin.lexicon.data.MediaFile
 import com.alexdyakin.lexicon.data.WeatherAlert
 import com.alexdyakin.lexicon.data.WeatherAnswer
@@ -177,5 +181,29 @@ class WidgetModelsTest {
         assertEquals(WeatherWidgetModel.TurnedOff, weatherWidgetModel(true, SavedWeather(enabled = false), false))
         assertEquals(WeatherWidgetModel.Loading, weatherWidgetModel(true, null, false))
         assertEquals(WeatherWidgetModel.SignedOut, weatherWidgetModel(false, saved, false))
+    }
+
+    // ── Lights ───────────────────────────────────────────────────────────────────────
+
+    private fun light(on: Boolean, reachable: Boolean = true) = Light(reachable = reachable, state = LightState(on = on))
+    private fun answered(hubConnected: Boolean) =
+        LightsAnswer(ApiResult.Success(HomeLights(hubConnected, listOf(light(true), light(false), light(true, reachable = false)))), 1_000)
+
+    @Test
+    fun `the lights are only for admins`() {
+        assertEquals(LightsWidgetModel.SignedOut, lightsWidgetModel(false, answered(true)))
+        assertEquals(LightsWidgetModel.AdminsOnly, lightsWidgetModel(true, LightsAnswer(ApiResult.Unauthorized, 1_000)))
+    }
+
+    @Test
+    fun `counts the lights that are on, with when that was`() {
+        assertEquals(LightsWidgetModel.Ready("1 of 3 on", 1_000), lightsWidgetModel(true, answered(true)))
+    }
+
+    @Test
+    fun `says what is wrong with the lights instead of an old count`() {
+        assertEquals(LightsWidgetModel.Ready("The light hub is not connected", null), lightsWidgetModel(true, answered(false)))
+        assertEquals(LightsWidgetModel.Ready("No connection", null), lightsWidgetModel(true, LightsAnswer(ApiResult.Failure("No connection"), 1_000)))
+        assertEquals(LightsWidgetModel.Ready("Loading...", null), lightsWidgetModel(true, null))
     }
 }

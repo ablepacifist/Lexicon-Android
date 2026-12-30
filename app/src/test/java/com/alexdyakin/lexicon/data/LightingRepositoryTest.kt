@@ -49,20 +49,28 @@ class LightingRepositoryTest {
     fun `scenes and the running show are read as Lexicon writes them`() {
         val home = json.decodeFromString<HomeLights>(
             """
-            {"hubConnected":true,"gameConnected":true,"lights":[],"groups":[],"scenes":[
+            {"hubConnected":true,"syncDevices":[{"id":"lexi","name":"Lexi Pi","mode":"PLAYBACK","available":true,"playing":"A song"},
+              {"id":"game-alison","name":"Alison","mode":"GAME","available":false,"playing":null}],"lights":[],"groups":[],"scenes":[
               {"id":1,"name":"Sunset","colors":[{"hue":40,"saturation":100,"brightness":90}],"secondsPerColor":1.5,"savedLights":null},
               {"id":2,"name":"Evening","colors":null,"secondsPerColor":null,
                "savedLights":{"7":{"on":true,"brightness":35,"hue":null,"saturation":null,"colorTemperatureKelvin":2700}}}],
-             "show":{"mode":"PLAYBACK","sceneId":null,"groupName":"all","brightness":80,"secondsPerColor":5.0,
-              "timingMillis":-100,"following":"A song"}}
+             "show":{"mode":"PLAYBACK","sceneId":null,"deviceId":"lexi","groupName":"all","brightness":80,"secondsPerColor":5.0,
+              "timingMillis":-100}}
             """.trimIndent(),
         )
         assertEquals(listOf(LightColor(40, 100, 90)), home.scenes[0].colors)
         assertEquals(2700, home.scenes[1].savedLights!!.getValue(7).colorTemperatureKelvin)
-        assertEquals(LightShow(LightShowMode.PLAYBACK, null, "all", 80, 5.0, -100, "A song"), home.show)
+        assertEquals(LightShow(LightShowMode.PLAYBACK, null, "lexi", "all", 80, 5.0, -100), home.show)
         assertEquals(
-            """{"mode":"GAME","groupName":"all"}""",
-            json.encodeToString(LightShowRequest(LightShowMode.GAME, null, "all")),
+            listOf(
+                SyncDevice("lexi", "Lexi Pi", LightShowMode.PLAYBACK, available = true, playing = "A song"),
+                SyncDevice("game-alison", "Alison", LightShowMode.GAME, available = false),
+            ),
+            home.syncDevices,
+        )
+        assertEquals(
+            """{"mode":"GAME","groupName":"all","deviceId":"game-alison"}""",
+            json.encodeToString(LightShowRequest(LightShowMode.GAME, "all", deviceId = "game-alison")),
         )
         assertEquals("""{"name":"Evening"}""", json.encodeToString(SaveSceneRequest("Evening", null, null)))
     }

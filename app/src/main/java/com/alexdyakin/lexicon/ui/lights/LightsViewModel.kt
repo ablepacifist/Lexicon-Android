@@ -13,6 +13,8 @@ import com.alexdyakin.lexicon.data.LightShowMode
 import com.alexdyakin.lexicon.data.LightShowRequest
 import com.alexdyakin.lexicon.data.LightingRepository
 import com.alexdyakin.lexicon.data.SaveSceneRequest
+import com.alexdyakin.lexicon.data.SyncDevice
+import com.alexdyakin.lexicon.data.ThisPhone
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -46,6 +48,7 @@ private val NewStillScene = SceneDraft(null, "", null, null)
 @HiltViewModel
 class LightsViewModel @Inject constructor(
     private val repository: LightingRepository,
+    private val phone: ThisPhone,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(LightsUiState(home = repository.latest.value))
     val state: StateFlow<LightsUiState> = mutableState.asStateFlow()
@@ -105,13 +108,29 @@ class LightsViewModel @Inject constructor(
 
     fun stopShow() = tell { repository.stopShow() }
 
+    /** What the lights can sync to, this phone first. Lexicon only knows the phone once it has played something. */
+    fun syncDevices(home: HomeLights): List<SyncDevice> {
+        val (own, others) = home.syncDevices.partition { it.id == phone.id }
+        return listOf((own.firstOrNull() ?: SyncDevice(phone.id, "")).copy(name = "This phone")) + others
+    }
+
+    /** Syncs the lights to the device, or stops when they already are. */
+    fun chooseDevice(device: SyncDevice, groupName: String) {
+        if (state.value.home?.show?.deviceId == device.id) {
+            stopShow()
+        } else {
+            val deviceName = phone.name.takeIf { device.id == phone.id }
+            startShow(LightShowRequest(device.mode, groupName, deviceId = device.id, deviceName = deviceName))
+        }
+    }
+
     /** A moving scene starts, or stops when it is the one that runs; a still one is put back. */
     fun chooseScene(scene: LightScene, groupName: String) {
         val show = state.value.home?.show
         when {
             scene.colors == null -> tell { repository.applyScene(scene.id) }
             show?.mode == LightShowMode.SCENE && show.sceneId == scene.id -> stopShow()
-            else -> startShow(LightShowRequest(LightShowMode.SCENE, scene.id, groupName))
+            else -> startShow(LightShowRequest(LightShowMode.SCENE, groupName, sceneId = scene.id))
         }
     }
 

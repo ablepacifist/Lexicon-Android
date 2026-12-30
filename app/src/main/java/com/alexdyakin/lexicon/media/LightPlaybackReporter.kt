@@ -4,6 +4,7 @@ import android.os.SystemClock
 import com.alexdyakin.lexicon.data.LexiconIdentity
 import com.alexdyakin.lexicon.data.LightPlayback
 import com.alexdyakin.lexicon.data.Permissions
+import com.alexdyakin.lexicon.data.ThisPhone
 import com.alexdyakin.lexicon.data.TokenStore
 import com.alexdyakin.lexicon.data.api.LightingApi
 import com.alexdyakin.lexicon.data.attempt
@@ -13,13 +14,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
-import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
 
 /**
- * Tells Lexicon what this phone is playing, so the lights can follow it, with the screen off too. Only for players who
+ * Tells Lexicon what this phone is playing, so the lights can sync to it, with the screen off too. Only for players who
  * may manage the lights; nobody else sends anything.
  */
 @Singleton
@@ -27,18 +27,20 @@ class LightPlaybackReporter internal constructor(
     private val states: Flow<PlayerState>,
     private val api: LightingApi,
     private val identity: LexiconIdentity,
+    private val phone: ThisPhone,
     private val signedInPlayer: () -> Int,
     private val clock: () -> Long,
     private val scope: CoroutineScope,
 ) {
-    @Inject constructor(player: PlayerConnection, api: LightingApi, identity: LexiconIdentity, tokenStore: TokenStore) : this(
-        player.state, api, identity, { tokenStore.userId }, SystemClock::elapsedRealtime,
+    @Inject constructor(
+        player: PlayerConnection, api: LightingApi, identity: LexiconIdentity, phone: ThisPhone, tokenStore: TokenStore,
+    ) : this(
+        player.state, api, identity, phone, { tokenStore.userId }, SystemClock::elapsedRealtime,
         CoroutineScope(SupervisorJob() + Dispatchers.IO),
     )
 
     private data class Moment(val mediaId: Int, val positionMs: Long, val playing: Boolean, val atMs: Long)
 
-    private val device = "app-${UUID.randomUUID()}"
     private val unsent = Channel<Moment>(Channel.CONFLATED)
     private var last: Moment? = null
     private var checkedPlayer = 0
@@ -71,8 +73,9 @@ class LightPlaybackReporter internal constructor(
     private suspend fun send(moment: Moment) {
         if (!isAllowed()) return
         val waitedMs = if (moment.playing) clock() - moment.atMs else 0
+        val seconds = (moment.positionMs + waitedMs) / 1_000.0
         // Playing goes on whether or not the lights heard about it
-        attempt { api.reportPlayback(LightPlayback(device, moment.mediaId, (moment.positionMs + waitedMs) / 1_000.0, moment.playing)) }
+        attempt { api.reportPlayback(LightPlayback(phone.id, phone.name, moment.mediaId, seconds, moment.playing)) }
     }
 
     private suspend fun isAllowed(): Boolean {

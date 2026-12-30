@@ -3,6 +3,7 @@ package com.alexdyakin.lexicon.media
 import com.alexdyakin.lexicon.data.FakeLightingApi
 import com.alexdyakin.lexicon.data.LexiconIdentity
 import com.alexdyakin.lexicon.data.LightPlayback
+import com.alexdyakin.lexicon.data.ThisPhone
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -24,7 +25,7 @@ class LightPlaybackReporterTest {
             override suspend fun permissions() = permissions
             override suspend fun mintSsoToken() = ""
         }
-        LightPlaybackReporter(player, api, identity, { 1 }, { currentTime }, backgroundScope).start()
+        LightPlaybackReporter(player, api, identity, ThisPhone("app-1", "Pixel"), { 1 }, { currentTime }, backgroundScope).start()
         runCurrent()
     }
 
@@ -55,7 +56,7 @@ class LightPlaybackReporterTest {
         assertEquals(listOf(Triple(8, 0.0, true), Triple(8, 0.0, false)), reports().takeLast(2))
         show(8, 400, playing = false)
         assertEquals(5, reports().size)
-        assertEquals(1, api.requests.map { (it as LightPlayback).device }.distinct().size)
+        assertEquals(listOf("app-1" to "Pixel"), api.requests.map { (it as LightPlayback).deviceId to it.deviceName }.distinct())
     }
 
     @Test

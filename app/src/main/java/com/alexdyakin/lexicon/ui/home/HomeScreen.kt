@@ -96,6 +96,7 @@ fun HomeScreen(
     onOpen: (String) -> Unit,
     onLogout: () -> Unit,
     notificationsViewModel: NotificationsViewModel = hiltViewModel(),
+    homeViewModel: HomeViewModel = hiltViewModel(),
 ) {
     val username = displayName
     val notificationState by notificationsViewModel.state.collectAsState()
@@ -112,8 +113,11 @@ fun HomeScreen(
     }
 
 
-    val destinations = remember {
-        listOf(
+    val canManageLights by homeViewModel.canManageLights.collectAsState()
+    LaunchedWhileResumed { homeViewModel.checkPermissions() }
+
+    val destinations = remember(canManageLights) {
+        listOfNotNull(
             Destination("lexicon", "Lexicon", "Audiobooks, music, video", R.drawable.logo_runed),
             Destination("alchemy", "Alchemy", "Forage, brew, consume", R.drawable.forage),
             Destination("holdfast", "Holdfast", "Manage your settlement", R.drawable.holdfast_icon),
@@ -122,6 +126,7 @@ fun HomeScreen(
             Destination("events", "Events", "Plans and public polls", R.drawable.logo_runed),
             Destination("lexi", "Lexi", "Voice assistant. Say “Hey Jarvis”", R.drawable.ic_lexi),
             Destination("weather", "Weather", "Now, hourly and seven days", R.drawable.ic_weather),
+            Destination("lights", "Lights", "The smart lights at home", R.drawable.ic_lights).takeIf { canManageLights },
         )
     }
 

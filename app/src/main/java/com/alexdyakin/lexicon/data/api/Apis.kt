@@ -61,6 +61,14 @@ import com.alexdyakin.lexicon.data.PlaylistImportStart
 import com.alexdyakin.lexicon.data.PlayerProfile
 import com.alexdyakin.lexicon.data.PokemonPlayerStats
 import com.alexdyakin.lexicon.data.NotificationPrefs
+import com.alexdyakin.lexicon.data.HomeLights
+import com.alexdyakin.lexicon.data.LightChange
+import com.alexdyakin.lexicon.data.LightChangeResult
+import com.alexdyakin.lexicon.data.LightPairing
+import com.alexdyakin.lexicon.data.LightPlayback
+import com.alexdyakin.lexicon.data.LightShowRequest
+import com.alexdyakin.lexicon.data.SaveSceneRequest
+import com.alexdyakin.lexicon.data.UpdateLightRequest
 import com.alexdyakin.lexicon.data.SaveWeatherSettingsRequest
 import com.alexdyakin.lexicon.data.SpokenWeather
 import com.alexdyakin.lexicon.data.WeatherAnswer
@@ -364,6 +372,25 @@ interface WeatherApi {
     @GET("api/weather/settings") suspend fun settings(): WeatherSettings
     @PUT("api/weather/settings") suspend fun saveSettings(@Body request: SaveWeatherSettingsRequest): WeatherSettings
     @DELETE("api/weather/settings") suspend fun turnOff(): WeatherSettings
+}
+
+/** The smart lights, for players who may manage them. */
+interface LightingApi {
+    @GET("api/lights") suspend fun lights(): HomeLights
+    @PUT("api/lights/devices/{id}/state")
+    suspend fun changeLight(@Path("id") lightId: Int, @Body change: LightChange): LightChangeResult
+    @PUT("api/lights/groups/{name}/state")
+    suspend fun changeGroup(@Path("name") groupName: String, @Body change: LightChange): LightChangeResult
+    @PUT("api/lights/devices/{id}") suspend fun update(@Path("id") lightId: Int, @Body request: UpdateLightRequest)
+    @DELETE("api/lights/devices/{id}") suspend fun remove(@Path("id") lightId: Int)
+    @POST("api/lights/pairing") suspend fun allowPairing(): LightPairing
+    @PUT("api/lights/show") suspend fun startShow(@Body request: LightShowRequest)
+    @DELETE("api/lights/show") suspend fun stopShow()
+    @POST("api/lights/scenes") suspend fun addScene(@Body request: SaveSceneRequest)
+    @PUT("api/lights/scenes/{id}") suspend fun updateScene(@Path("id") sceneId: Int, @Body request: SaveSceneRequest)
+    @DELETE("api/lights/scenes/{id}") suspend fun deleteScene(@Path("id") sceneId: Int)
+    @POST("api/lights/scenes/{id}/apply") suspend fun applyScene(@Path("id") sceneId: Int)
+    @POST("api/lights/playback") suspend fun reportPlayback(@Body playback: LightPlayback)
 }
 
 /** Registers this phone's UnifiedPush address, so Lexicon can send it notifications while the app is closed. */

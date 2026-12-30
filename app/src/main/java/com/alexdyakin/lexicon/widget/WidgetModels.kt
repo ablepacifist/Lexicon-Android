@@ -1,7 +1,9 @@
 package com.alexdyakin.lexicon.widget
 
 import com.alexdyakin.lexicon.Routes
+import com.alexdyakin.lexicon.data.ApiResult
 import com.alexdyakin.lexicon.data.AppNotification
+import com.alexdyakin.lexicon.data.HomeLights
 import com.alexdyakin.lexicon.data.MediaKind
 import com.alexdyakin.lexicon.data.WeatherAlert
 import com.alexdyakin.lexicon.data.WeatherAnswer
@@ -103,6 +105,33 @@ fun notificationsModel(signedIn: Boolean, saved: SavedNotifications?, lastFetchF
         },
         offlineSinceMillis = saved.fetchedAtMillis.takeIf { lastFetchFailed },
     )
+}
+
+/** What the last try to hear from the lights gave, and when. */
+data class LightsAnswer(val result: ApiResult<HomeLights>, val atMillis: Long)
+
+sealed interface LightsWidgetModel {
+    data object SignedOut : LightsWidgetModel
+
+    /** Signed in as someone who may not control the lights. */
+    data object AdminsOnly : LightsWidgetModel
+
+    /** [asOfMillis] is when [status] was true, for a count of lights that may have changed since. */
+    data class Ready(val status: String, val asOfMillis: Long?) : LightsWidgetModel
+}
+
+fun lightsWidgetModel(signedIn: Boolean, answer: LightsAnswer?): LightsWidgetModel {
+    if (!signedIn) return LightsWidgetModel.SignedOut
+    return when (val result = answer?.result) {
+        null -> LightsWidgetModel.Ready("Loading...", null)
+        ApiResult.Unauthorized -> LightsWidgetModel.AdminsOnly
+        is ApiResult.Failure -> LightsWidgetModel.Ready(result.message, null)
+        is ApiResult.Success -> {
+            val home = result.data
+            if (home.hubConnected) LightsWidgetModel.Ready("${home.lights.count { it.isOn }} of ${home.lights.size} on", answer.atMillis)
+            else LightsWidgetModel.Ready("The light hub is not connected", null)
+        }
+    }
 }
 
 /**

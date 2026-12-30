@@ -6,6 +6,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.glance.appwidget.updateAll
+import com.alexdyakin.lexicon.data.ApiResult
+import com.alexdyakin.lexicon.data.LightingRepository
 import com.alexdyakin.lexicon.data.NotificationRepository
 import com.alexdyakin.lexicon.data.WeatherRepository
 import com.alexdyakin.lexicon.lexi.LexiAssistant
@@ -29,7 +31,7 @@ import javax.inject.Singleton
 
 /**
  * Redraws the widgets when what they show changes. Widgets only change when told to, so everything that can change
- * one goes through here: timers, Lexi switching on or off, the player, the notification feed, the weather, pushes,
+ * one goes through here: timers, Lexi switching on or off, the player, the notification feed, the weather, the lights, pushes,
  * signing out and a new wallpaper.
  */
 @Singleton
@@ -41,6 +43,7 @@ class WidgetUpdater @Inject constructor(
     private val lastQueue: LastQueueStore,
     private val notifications: NotificationRepository,
     private val weather: WeatherRepository,
+    private val lighting: LightingRepository,
     private val widgetData: WidgetData,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -73,6 +76,12 @@ class WidgetUpdater @Inject constructor(
                 widgetData.takeWeather(answer)
                 WeatherWidget().updateAll(context)
             }
+        }
+        scope.launch {
+            lighting.latest.filterNotNull().collect { home -> widgetData.takeLights(ApiResult.Success(home)) }
+        }
+        scope.launch {
+            widgetData.lights.drop(1).collect { LightsWidget().updateAll(context) }
         }
         // A new wallpaper can need dark text instead of light, or the other way round. Heard only while the app's
         // process runs; otherwise the widgets catch up at their next redraw.
@@ -113,13 +122,15 @@ class WidgetUpdater @Inject constructor(
             NowPlayingWidget().updateAll(context)
             NotificationsWidget().updateAll(context)
             WeatherWidget().updateAll(context)
+            LightsWidget().updateAll(context)
         }
     }
 
-    /** On sign-out: the next person on the phone must not see this player's notifications, queue or weather. */
+    /** On sign-out: the next person on the phone must not see this player's notifications, queue, lights or weather. */
     fun forgetSignedOutPlayer() {
         widgetData.clear()
         weather.forget()
+        lighting.forget()
         lastQueue.clear()
         redrawAll()
     }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+
+    <!-- rays -->
+    <path
+        android:strokeColor="#C8A24C"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M48,6L48,12M20,18L24,22M76,18L72,22M10,44L16,44M86,44L80,44" />
+    <!-- bulb -->
+    <path
+        android:fillColor="#C8A24C"
+        android:strokeColor="#E8E2D0"
+        android:strokeWidth="4"
+        android:strokeLineJoin="round"
+        android:pathData="M48,20A23,23 0,0 0,36 62L36,68L60,68L60,62A23,23 0,0 0,48 20Z" />
+    <!-- screw base -->
+    <path
+        android:strokeColor="#6B8F5E"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M38,76L58,76M42,85L54,85" />
+</vector>

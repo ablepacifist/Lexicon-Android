@@ -7,7 +7,6 @@ import com.alexdyakin.lexicon.lexi.SpokenWeatherSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import retrofit2.HttpException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -30,12 +29,12 @@ class WeatherRepository @Inject constructor(
         latestAnswer.value = null
     }
 
-    suspend fun settings(): ApiResult<WeatherSettings> = call { api.settings() }
+    suspend fun settings(): ApiResult<WeatherSettings> = explainedApiCall { api.settings() }
 
     /** The report. [followDeviceLocation] comes from the settings; without it the saved place is used. */
     suspend fun weather(followDeviceLocation: Boolean): ApiResult<WeatherAnswer> {
         val position = if (followDeviceLocation) positionSource.approximatePosition() else null
-        return call { api.weather(position?.latitude, position?.longitude) }
+        return explainedApiCall { api.weather(position?.latitude, position?.longitude) }
             .also { if (it is ApiResult.Success) latestAnswer.value = it.data }
     }
 
@@ -53,7 +52,7 @@ class WeatherRepository @Inject constructor(
     suspend fun spoken(question: String): ApiResult<SpokenWeather> {
         val follow = settings().successOrNull?.location?.followDeviceLocation == true
         val position = if (follow) positionSource.approximatePosition() else null
-        return call { api.spoken(question, position?.latitude, position?.longitude) }
+        return explainedApiCall { api.spoken(question, position?.latitude, position?.longitude) }
     }
 
     override suspend fun spokenWeather(question: String): String? =
@@ -63,30 +62,8 @@ class WeatherRepository @Inject constructor(
     suspend fun phonePosition(): ApproximatePosition? = positionSource.approximatePosition()
 
     suspend fun save(request: SaveWeatherSettingsRequest): ApiResult<WeatherSettings> =
-        call { api.saveSettings(request) }
+        explainedApiCall { api.saveSettings(request) }
 
-    suspend fun turnOff(): ApiResult<WeatherSettings> = call { api.turnOff() }
+    suspend fun turnOff(): ApiResult<WeatherSettings> = explainedApiCall { api.turnOff() }
         .also { if (it is ApiResult.Success && !it.data.enabled) latestAnswer.value = WeatherAnswer(enabled = false) }
-
-    /**
-     * Lexicon answers 503 with a sentence for the player when the National Weather Service is down. The shared handler
-     * only keeps a server's own words for a 4xx, so this keeps them for that case too.
-     */
-    private suspend fun <T> call(block: suspend () -> T): ApiResult<T> {
-        var serviceDownReason: String? = null
-        val result = safeApiCall {
-            try {
-                block()
-            } catch (e: HttpException) {
-                if (e.code() == SERVICE_UNAVAILABLE) serviceDownReason = e.serverReason()
-                throw e
-            }
-        }
-        val reason = serviceDownReason
-        return if (result is ApiResult.Failure && reason != null) ApiResult.Failure(reason, SERVICE_UNAVAILABLE) else result
-    }
-
-    private companion object {
-        const val SERVICE_UNAVAILABLE = 503
-    }
 }

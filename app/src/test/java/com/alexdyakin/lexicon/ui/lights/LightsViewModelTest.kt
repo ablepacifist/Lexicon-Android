@@ -8,6 +8,8 @@ import com.alexdyakin.lexicon.data.LightShowMode
 import com.alexdyakin.lexicon.data.LightShowRequest
 import com.alexdyakin.lexicon.data.LightingRepository
 import com.alexdyakin.lexicon.data.SaveSceneRequest
+import com.alexdyakin.lexicon.data.SyncDevice
+import com.alexdyakin.lexicon.data.ThisPhone
 import com.alexdyakin.lexicon.data.UpdateLightRequest
 import com.alexdyakin.lexicon.data.noLightUpdates
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +41,7 @@ class LightsViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = LightsViewModel(LightingRepository(api, noLightUpdates)).also { it.load() }
+    private fun viewModel() = LightsViewModel(LightingRepository(api, noLightUpdates), ThisPhone("app-1", "Pixel")).also { it.load() }
 
     @Test
     fun `someone who is not an admin is told so, and nothing keeps asking`() = runTest(dispatcher) {
@@ -120,14 +122,49 @@ class LightsViewModelTest {
         viewModel.chooseScene(api.sunset, "Office")
         viewModel.chooseScene(api.evening, "Office")
         runCurrent()
-        assertEquals(listOf(LightShowRequest(LightShowMode.SCENE, 5, "Office"), "stop", "apply scene 6"), api.requests)
+        assertEquals(listOf(LightShowRequest(LightShowMode.SCENE, "Office", sceneId = 5), "stop", "apply scene 6"), api.requests)
+    }
+
+    @Test
+    fun `this phone is offered first and once, also before it has played anything`() {
+        val viewModel = viewModel()
+        val lexi = SyncDevice("lexi", "Lexi Pi")
+        assertEquals(listOf(SyncDevice("app-1", "This phone"), lexi), viewModel.syncDevices(api.home.copy(syncDevices = listOf(lexi))))
+        val known = SyncDevice("app-1", "Pixel", playing = "A song")
+        assertEquals(
+            listOf(known.copy(name = "This phone"), lexi),
+            viewModel.syncDevices(api.home.copy(syncDevices = listOf(lexi, known))),
+        )
+    }
+
+    @Test
+    fun `the lights sync to the chosen device and stop with a second tap`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        runCurrent()
+        val alison = SyncDevice("game-alison", "Alison", LightShowMode.GAME)
+        viewModel.chooseDevice(alison, "Office")
+        viewModel.chooseDevice(SyncDevice("app-1", "This phone"), ALL_LIGHTS)
+        runCurrent()
+        api.home = api.home.copy(show = LightShow(LightShowMode.PLAYBACK, deviceId = "app-1"))
+        viewModel.load()
+        runCurrent()
+        viewModel.chooseDevice(SyncDevice("app-1", "This phone"), ALL_LIGHTS)
+        runCurrent()
+        assertEquals(
+            listOf(
+                LightShowRequest(LightShowMode.GAME, "Office", deviceId = "game-alison"),
+                LightShowRequest(LightShowMode.PLAYBACK, ALL_LIGHTS, deviceId = "app-1", deviceName = "Pixel"),
+                "stop",
+            ),
+            api.requests,
+        )
     }
 
     @Test
     fun `a show that can't start says why`() = runTest(dispatcher) {
         val viewModel = viewModel()
         api.refusal = 409 to "None of those lights can be reached."
-        viewModel.startShow(LightShowRequest(LightShowMode.PLAYBACK, null, ALL_LIGHTS))
+        viewModel.startShow(LightShowRequest(LightShowMode.PLAYBACK, ALL_LIGHTS, deviceId = "lexi"))
         runCurrent()
         assertEquals("None of those lights can be reached.", viewModel.state.value.message)
     }

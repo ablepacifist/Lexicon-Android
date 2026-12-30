@@ -46,6 +46,7 @@ import com.alexdyakin.lexicon.data.LightScene
 import com.alexdyakin.lexicon.data.LightShow
 import com.alexdyakin.lexicon.data.LightShowMode
 import com.alexdyakin.lexicon.data.LightShowRequest
+import com.alexdyakin.lexicon.data.SyncDevice
 import com.alexdyakin.lexicon.ui.components.ActionRow
 import com.alexdyakin.lexicon.ui.components.ConfirmDialog
 import com.alexdyakin.lexicon.ui.components.LexButton
@@ -62,21 +63,19 @@ private const val MOST_COLORS = 12
 private const val TIMING_STEP_MS = 50
 private val SecondsPerColor = 1..60
 
-/** Lights that move by themselves: scenes, music and games. */
+/** Lights that move by themselves: synced to what a device plays, or in a scene. */
 @Composable
 internal fun LightShowsCard(home: HomeLights, viewModel: LightsViewModel) {
     val show = home.show
     var chosenGroup by rememberSaveable { mutableStateOf(ALL_LIGHTS) }
     val groupName = show?.groupName ?: chosenGroup.takeIf { it in home.groups } ?: ALL_LIGHTS
     val usable = home.lights.any { it.reachable }
-
-    fun follow(mode: LightShowMode) =
-        if (show?.mode == mode) viewModel.stopShow() else viewModel.startShow(LightShowRequest(mode, null, groupName))
+    val devices = viewModel.syncDevices(home)
 
     LightsCard {
-        Text("Scenes and sync", style = MaterialTheme.typography.titleMedium)
+        Text("Sync and scenes", style = MaterialTheme.typography.titleMedium)
         Text(
-            show?.describe(home) ?: "Choose something and the lights move by themselves.",
+            show?.describe(home, devices) ?: "Choose something and the lights move by themselves.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -95,15 +94,13 @@ internal fun LightShowsCard(home: HomeLights, viewModel: LightsViewModel) {
                 }
             }
         }
-        Text("Follow", style = MaterialTheme.typography.labelLarge)
-        ShowChoice("Music and video", "What you play in Lexicon", show?.mode == LightShowMode.PLAYBACK, usable) {
-            follow(LightShowMode.PLAYBACK)
+        Text("Sync the lights to", style = MaterialTheme.typography.labelLarge)
+        devices.forEach { device ->
+            val synced = show?.deviceId == device.id
+            ShowChoice(device.name, device.describe(), synced, enabled = synced || usable && device.available) {
+                viewModel.chooseDevice(device, groupName)
+            }
         }
-        ShowChoice(
-            "Game",
-            if (home.gameConnected) "The gaming PC is connected" else "The gaming PC isn't connected",
-            show?.mode == LightShowMode.GAME, usable,
-        ) { follow(LightShowMode.GAME) }
         Text("Scenes", style = MaterialTheme.typography.labelLarge)
         home.scenes.forEach { scene ->
             ShowChoice(
@@ -261,18 +258,28 @@ private fun ColorRowEditor(colors: List<LightColor>, onChange: (List<LightColor>
     }
 }
 
-private fun LightShow.toRequest() = LightShowRequest(mode, sceneId, groupName, brightness, secondsPerColor, timingMillis)
+private fun LightShow.toRequest() = LightShowRequest(
+    mode, groupName, sceneId, deviceId, brightness = brightness, secondsPerColor = secondsPerColor, timingMillis = timingMillis,
+)
 
-private fun LightShow.describe(home: HomeLights): String {
+private fun SyncDevice.describe(): String = when {
+    mode == LightShowMode.GAME -> if (available) "Gaming PC: its screen and sound" else "Gaming PC, isn't connected"
+    playing != null -> "Playing \"$playing\""
+    else -> "Nothing playing"
+}
+
+private fun LightShow.describe(home: HomeLights, devices: List<SyncDevice>): String {
+    val device = devices.firstOrNull { it.id == deviceId }
+    val deviceName = device?.name ?: "the device"
     val where = if (groupName == ALL_LIGHTS) "all lights" else groupName
     return when (mode) {
         LightShowMode.SCENE -> "${home.scenes.firstOrNull { it.id == sceneId }?.name ?: "A scene"} is moving on $where."
         LightShowMode.PLAYBACK ->
-            if (following != null) "Following \"$following\" on $where."
-            else "Waiting for music. Play a song or video in Lexicon, signed in with this account."
+            if (device?.playing != null) "Synced to \"${device.playing}\" on $deviceName, on $where."
+            else "Waiting for $deviceName to play something."
         LightShowMode.GAME ->
-            if (home.gameConnected) "Following the game on $where."
-            else "Waiting for the gaming PC. It isn't connected: check that it is on and its light helper is running."
+            if (device?.available == true) "Synced to the game on $deviceName, on $where."
+            else "Waiting for $deviceName. It isn't connected: check that it is on and its light helper is running."
     }
 }
 

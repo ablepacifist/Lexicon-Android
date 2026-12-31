@@ -70,6 +70,24 @@ class LightsViewModelTest {
     }
 
     @Test
+    fun `a light that is off turns on when it gets a color, for itself but not for a whole group`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        runCurrent()
+        viewModel.changeLight(api.hall, LightChange(brightness = 40))
+        viewModel.changeLight(api.hall, LightChange(on = false))
+        viewModel.changeGroup(ALL_LIGHTS, LightChange(hue = 0, saturation = 100))
+        runCurrent()
+        assertEquals(
+            listOf<Any>(
+                2 to LightChange(on = true, brightness = 40),
+                2 to LightChange(on = false),
+                ALL_LIGHTS to LightChange(hue = 0, saturation = 100),
+            ),
+            api.requests,
+        )
+    }
+
+    @Test
     fun `lights that did not switch are named, ones without color are not`() = runTest(dispatcher) {
         val viewModel = viewModel()
         api.skipped = listOf("Porch")
@@ -116,13 +134,25 @@ class LightsViewModelTest {
         runCurrent()
         viewModel.chooseScene(api.sunset, "Office")
         runCurrent()
-        api.home = api.home.copy(show = LightShow(LightShowMode.SCENE, sceneId = 5))
+        api.home = api.home.copy(show = LightShow(LightShowMode.SCENE, sceneId = 5, groupName = "Office"))
         viewModel.load()
         runCurrent()
         viewModel.chooseScene(api.sunset, "Office")
         viewModel.chooseScene(api.evening, "Office")
         runCurrent()
         assertEquals(listOf(LightShowRequest(LightShowMode.SCENE, "Office", sceneId = 5), "stop", "apply scene 6"), api.requests)
+    }
+
+    @Test
+    fun `what runs on other lights is started on the chosen ones, not stopped`() = runTest(dispatcher) {
+        api.home = api.home.copy(show = LightShow(LightShowMode.SCENE, sceneId = 5, groupName = "Office"))
+        val viewModel = viewModel()
+        runCurrent()
+        assertTrue(viewModel.isRunning(api.sunset, "Office"))
+        assertFalse(viewModel.isRunning(api.sunset, ALL_LIGHTS))
+        viewModel.chooseScene(api.sunset, ALL_LIGHTS)
+        runCurrent()
+        assertEquals(listOf<Any>(LightShowRequest(LightShowMode.SCENE, ALL_LIGHTS, sceneId = 5)), api.requests)
     }
 
     @Test
@@ -172,7 +202,7 @@ class LightsViewModelTest {
     @Test
     fun `scenes are added, changed and deleted, and a refusal keeps the editor open`() = runTest(dispatcher) {
         val viewModel = viewModel()
-        viewModel.newMovingScene()
+        viewModel.newScene()
         val draft = viewModel.state.value.editingScene!!
         api.refusal = 400 to "Choose 2 to 12 colors."
         viewModel.save(draft.copy(name = "Lava"))

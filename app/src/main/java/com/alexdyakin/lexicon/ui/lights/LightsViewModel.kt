@@ -42,8 +42,7 @@ data class LightsUiState(
 /** A scene as the editor holds it. Without [colors] it is a still one. */
 data class SceneDraft(val id: Int?, val name: String, val colors: List<LightColor>?, val secondsPerColor: Double?)
 
-private val NewMovingScene = SceneDraft(null, "", listOf(LightColor(0, 100, 100), LightColor(240, 100, 100)), 5.0)
-private val NewStillScene = SceneDraft(null, "", null, null)
+private val NewScene = SceneDraft(null, "", listOf(LightColor(0, 100, 100), LightColor(240, 100, 100)), 5.0)
 
 @HiltViewModel
 class LightsViewModel @Inject constructor(
@@ -74,7 +73,11 @@ class LightsViewModel @Inject constructor(
         return repository.refresh().also { result -> mutableState.update { it.copy(loadError = result.problem()) } }
     }
 
-    fun changeLight(light: Light, change: LightChange) = send(change) { repository.changeLight(light.id, change) }
+    /** Changes one light and turns it on: a light that is off would keep a new color to itself. */
+    fun changeLight(light: Light, change: LightChange) {
+        val adjusted = change.copy(on = change.on ?: true)
+        send(adjusted) { repository.changeLight(light.id, adjusted) }
+    }
 
     fun changeGroup(groupName: String, change: LightChange) = send(change) { repository.changeGroup(groupName, change) }
 
@@ -114,9 +117,15 @@ class LightsViewModel @Inject constructor(
         return listOf((own.firstOrNull() ?: SyncDevice(phone.id, "")).copy(name = "This phone")) + others
     }
 
-    /** Syncs the lights to the device, or stops when they already are. */
+    fun isSynced(device: SyncDevice, groupName: String): Boolean =
+        state.value.home?.show?.let { it.deviceId == device.id && it.groupName == groupName } ?: false
+
+    fun isRunning(scene: LightScene, groupName: String): Boolean =
+        state.value.home?.show?.let { it.sceneId == scene.id && it.groupName == groupName } ?: false
+
+    /** Syncs these lights to the device, or stops when they already are. */
     fun chooseDevice(device: SyncDevice, groupName: String) {
-        if (state.value.home?.show?.deviceId == device.id) {
+        if (isSynced(device, groupName)) {
             stopShow()
         } else {
             val deviceName = phone.name.takeIf { device.id == phone.id }
@@ -124,12 +133,11 @@ class LightsViewModel @Inject constructor(
         }
     }
 
-    /** A moving scene starts, or stops when it is the one that runs; a still one is put back. */
+    /** A moving scene starts, or stops when it is the one that runs on these lights; a still one is put back. */
     fun chooseScene(scene: LightScene, groupName: String) {
-        val show = state.value.home?.show
         when {
             scene.colors == null -> tell { repository.applyScene(scene.id) }
-            show?.mode == LightShowMode.SCENE && show.sceneId == scene.id -> stopShow()
+            isRunning(scene, groupName) -> stopShow()
             else -> startShow(LightShowRequest(LightShowMode.SCENE, groupName, sceneId = scene.id))
         }
     }
@@ -139,9 +147,7 @@ class LightsViewModel @Inject constructor(
         viewModelScope.launch { request().problem()?.let(::say) }
     }
 
-    fun newMovingScene() = editScene(NewMovingScene)
-
-    fun saveCurrentLook() = editScene(NewStillScene)
+    fun newScene() = editScene(NewScene)
 
     fun edit(scene: LightScene) = editScene(SceneDraft(scene.id, scene.name, scene.colors, scene.secondsPerColor))
 
